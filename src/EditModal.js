@@ -1,0 +1,286 @@
+// 置いた記録をタップしたときの詳細（作成日時の確認・変更・削除）
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ShapeIcon } from './Stamp';
+import TimeRangeBar from './TimeRangeBar';
+import { COLORS, SAKURA, SHAPES, TASK_SHAPES } from './theme';
+import { addDays, dayKey, formatDateTime, formatDay, formatMin } from './dateUtil';
+
+
+export default function EditModal({ stamp, isNew, words = [], onChange, onDelete, onClose }) {
+  if (!stamp) return null;
+  const set = (patch) => onChange({ ...stamp, ...patch });
+  const isTask = TASK_SHAPES.includes(stamp.shape);
+  const isCal = stamp.area === 'cal';
+
+  // 時間（開始〜終了、分で保存）
+  const t = stamp.time;
+
+  // 日付（カレンダーでは矢印の行き先、フリーメモでは日付の表示）
+  const moveDay = (d) => set({ endDay: addDays(stamp.endDay, d) });
+
+  // 締切・TODO の開始日と終了日（カレンダーでは開始日＝置いた日の行。変えるとその日へ移動）
+  const startDay = isCal ? stamp.day : stamp.startDay;
+  const moveStart = (d) => {
+    const ns = addDays(startDay, d);
+    const ne = stamp.endDay && stamp.endDay < ns ? ns : stamp.endDay;
+    set(isCal ? { day: ns, endDay: ne } : { startDay: ns, endDay: ne });
+  };
+  const moveEnd = (d) => {
+    const ne = addDays(stamp.endDay, d);
+    set({ endDay: startDay && ne < startDay ? startDay : ne });
+  };
+
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={styles.dialog} onPress={() => {}}>
+          <ScrollView contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
+          <View style={styles.top}>
+            <ShapeIcon shape={stamp.shape} color={stamp.color} size={30} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>作成日時</Text>
+              <Text style={styles.time}>{formatDateTime(stamp.createdAt)}</Text>
+              <Text style={styles.label}>{stamp.area === 'cal' ? `カレンダー：${stamp.day}` : 'フリーメモ'}</Text>
+            </View>
+          </View>
+
+          {isTask ? (
+            <Pressable onPress={() => set({ done: !stamp.done })} style={styles.check}>
+              <Text style={styles.checkBox}>{stamp.done ? '☑' : '☐'}</Text>
+              <Text style={styles.checkText}>{stamp.done ? '完了' : '未完了（タップで完了）'}</Text>
+            </Pressable>
+          ) : null}
+
+          <Text style={styles.label}>単語</Text>
+          <TextInput
+            value={stamp.word}
+            onChangeText={(t) => set({ word: t })}
+            placeholder={stamp.shape === 'none' ? '文字を入力' : '（なし）'}
+            style={styles.input}
+          />
+          {words.length ? (
+            <View style={styles.row}>
+              {words.map((w) => (
+                <Pressable
+                  key={w}
+                  onPress={() => set({ word: stamp.word === w ? '' : w })}
+                  style={[styles.chip, stamp.word === w && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, stamp.word === w && { color: '#fff' }]}>{w}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+
+          <Text style={styles.label}>色</Text>
+          <View style={styles.row}>
+            {COLORS.map((c) => (
+              <Pressable
+                key={c}
+                onPress={() => set({ color: c })}
+                style={[styles.color, { backgroundColor: c }, stamp.color === c && styles.colorOn]}
+              />
+            ))}
+          </View>
+
+          <Text style={styles.label}>形</Text>
+          <View style={styles.row}>
+            {SHAPES.map((s) => (
+              <Pressable
+                key={s}
+                onPress={() => set({ shape: s })}
+                style={[styles.shape, stamp.shape === s && styles.shapeOn]}
+              >
+                <ShapeIcon shape={s} color={stamp.color} size={20} />
+              </Pressable>
+            ))}
+          </View>
+
+          <Text style={styles.label}>時間</Text>
+          {t ? (
+            <View style={{ gap: 6 }}>
+              <TimeRangeBar start={t.start} end={t.end} color={stamp.color} onChange={(time) => set({ time })} />
+              {isCal ? (
+                <Toggle
+                  on={!!stamp.showTimeArrow}
+                  label="アイコンの上に ←→ を表示"
+                  onPress={() => set({ showTimeArrow: !stamp.showTimeArrow })}
+                />
+              ) : null}
+              <Pressable onPress={() => set({ time: null })}>
+                <Text style={styles.clear}>× 時間を消す</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable onPress={() => set({ time: { start: 9 * 60, end: 10 * 60 } })} style={styles.addBtn}>
+              <Text style={styles.addText}>＋ 時間を指定</Text>
+            </Pressable>
+          )}
+
+          {isTask ? (
+            <>
+              <Text style={styles.label}>日付（開始日〜終了日）</Text>
+              {startDay ? (
+                <Stepper label="開始日" value={formatDay(startDay)} onMinus={() => moveStart(-1)} onPlus={() => moveStart(1)} />
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    // 今日を開始日に。終了日が今日より前なら終了日にそろえる
+                    const today = dayKey(new Date());
+                    set({ startDay: stamp.endDay && stamp.endDay < today ? stamp.endDay : today });
+                  }}
+                  style={styles.addBtn}
+                >
+                  <Text style={styles.addText}>＋ 開始日を指定</Text>
+                </Pressable>
+              )}
+              {stamp.endDay ? (
+                <Stepper label="終了日" value={formatDay(stamp.endDay)} onMinus={() => moveEnd(-1)} onPlus={() => moveEnd(1)} />
+              ) : (
+                <Pressable
+                  onPress={() => set({ endDay: addDays(startDay || dayKey(new Date()), isCal ? 1 : 0) })}
+                  style={styles.addBtn}
+                >
+                  <Text style={styles.addText}>＋ 終了日を指定</Text>
+                </Pressable>
+              )}
+              {isCal && stamp.endDay ? (
+                <Toggle
+                  on={!!stamp.showDayArrow}
+                  label="開始日から終了日まで縦の矢印を表示"
+                  onPress={() => set({ showDayArrow: !stamp.showDayArrow })}
+                />
+              ) : null}
+              {stamp.endDay || (!isCal && stamp.startDay) ? (
+                <Pressable onPress={() => set(isCal ? { endDay: null } : { endDay: null, startDay: null })}>
+                  <Text style={styles.clear}>× {isCal ? '終了日' : '日付'}を消す</Text>
+                </Pressable>
+              ) : null}
+            </>
+          ) : (
+            <>
+            <Text style={styles.label}>{isCal ? '日付（どの日まで続くか）' : '日付'}</Text>
+            {stamp.endDay ? (
+              <View style={{ gap: 6 }}>
+                <Stepper
+                  label={isCal ? 'まで' : '日付'}
+                  value={formatDay(stamp.endDay)}
+                  onMinus={() => moveDay(-1)}
+                  onPlus={() => moveDay(1)}
+                />
+                {isCal ? (
+                  <Toggle
+                    on={!!stamp.showDayArrow}
+                    label="その日まで縦の矢印を表示"
+                    onPress={() => set({ showDayArrow: !stamp.showDayArrow })}
+                  />
+                ) : null}
+                <Pressable onPress={() => set({ endDay: null })}>
+                  <Text style={styles.clear}>× 日付を消す</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                onPress={() => set({ endDay: isCal ? addDays(stamp.day, 1) : dayKey(new Date()) })}
+                style={styles.addBtn}
+              >
+                <Text style={styles.addText}>＋ 日付を指定</Text>
+              </Pressable>
+            )}
+            </>
+          )}
+
+          <View style={styles.btns}>
+            <Pressable onPress={() => onDelete(stamp)} style={styles.btn}>
+              <Text style={[styles.btnText, { color: SAKURA.sun }]}>{isNew ? '取消' : '削除'}</Text>
+            </Pressable>
+            <Pressable onPress={onClose} style={[styles.btn, styles.btnMain]}>
+              <Text style={[styles.btnText, { color: '#fff' }]}>{isNew ? '決定' : '閉じる'}</Text>
+            </Pressable>
+          </View>
+          </ScrollView>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function Toggle({ on, label, onPress }) {
+  return (
+    <Pressable onPress={onPress} style={styles.toggle} hitSlop={4}>
+      <Text style={styles.toggleBox}>{on ? '☑' : '☐'}</Text>
+      <Text style={styles.toggleText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Stepper({ label, value, onMinus, onPlus }) {
+  return (
+    <View style={styles.stepper}>
+      <Text style={styles.stepLabel}>{label}</Text>
+      <Pressable onPress={onMinus} hitSlop={6} style={styles.stepBtn}>
+        <Text style={styles.stepBtnText}>−</Text>
+      </Pressable>
+      <Text style={styles.stepValue}>{value}</Text>
+      <Pressable onPress={onPlus} hitSlop={6} style={styles.stepBtn}>
+        <Text style={styles.stepBtnText}>＋</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: 24 },
+  dialog: { backgroundColor: '#fff', borderRadius: 14, padding: 18, maxHeight: '92%' },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  checkBox: { fontSize: 26, color: SAKURA.main },
+  checkText: { fontSize: 15, color: SAKURA.text },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stepLabel: { width: 44, fontSize: 13, color: SAKURA.text },
+  stepBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: SAKURA.light,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepBtnText: { fontSize: 18, color: SAKURA.main, fontWeight: 'bold' },
+  stepValue: { minWidth: 76, textAlign: 'center', fontSize: 16, fontWeight: 'bold', color: SAKURA.text },
+  addBtn: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: SAKURA.line,
+  },
+  addText: { fontSize: 13, color: SAKURA.main },
+  clear: { fontSize: 12, color: SAKURA.sub },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: SAKURA.line,
+    backgroundColor: '#fff',
+  },
+  chipOn: { backgroundColor: SAKURA.main, borderColor: SAKURA.main },
+  chipText: { fontSize: 13, color: SAKURA.text },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  toggleBox: { fontSize: 20, color: SAKURA.main },
+  toggleText: { fontSize: 13, color: SAKURA.text },
+  top: { flexDirection: 'row', gap: 14, alignItems: 'center', marginBottom: 4 },
+  label: { fontSize: 12, color: SAKURA.sub },
+  time: { fontSize: 16, color: SAKURA.text, fontWeight: 'bold' },
+  input: { borderWidth: 1, borderColor: SAKURA.line, borderRadius: 8, padding: 10, fontSize: 16 },
+  row: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  color: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: '#fff' },
+  colorOn: { borderColor: '#333' },
+  shape: { width: 32, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  shapeOn: { backgroundColor: SAKURA.light, borderWidth: 1.5, borderColor: SAKURA.main },
+  btns: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
+  btn: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8 },
+  btnMain: { backgroundColor: SAKURA.main },
+  btnText: { fontSize: 15, color: SAKURA.text, fontWeight: 'bold' },
+});
