@@ -1,8 +1,9 @@
 // sakura_note：左＝1週間カレンダー、右＝フリーメモ
 // ・タップした場所に「作成日時・色・形・単語」を記録
 // ・右へスワイプ＝カレンダーだけ、左へスワイプ＝メモだけ、丸を描く（または真ん中の丸ボタン）＝半々
+// ・カレンダーだけのときに右へスワイプ＝前の週、メモだけのときに左へスワイプ＝次の週
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import CalendarPane from './src/CalendarPane';
@@ -47,6 +48,8 @@ function Main() {
   const calViewRef = useRef(calView);
   calViewRef.current = calView;
   const [mode, setMode] = useState('split');
+  const modeRef = useRef(mode); // スワイプの判定で今の表示（半々・カレンダーだけ・メモだけ）を見るため
+  modeRef.current = mode;
   const [editingId, setEditingId] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false); // 右下の ⋮（設定）メニュー
   // 文字の大きさ（ピンチイン／アウトで変える）
@@ -55,6 +58,13 @@ function Main() {
   scaleRef.current = textScale;
   const pinch = useRef(null); // { dist, base } ピンチ中だけ入る
   const pinched = useRef(false);
+
+  // Web 版：横スワイプをブラウザの「戻る・進む」に使わせない（週の切り替えのスワイプでページが戻らないように）
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    document.documentElement.style.overscrollBehaviorX = 'none';
+    document.body.style.overscrollBehaviorX = 'none';
+  }, []);
 
   // ---- 保存と読み込み ----
   useEffect(() => {
@@ -221,7 +231,15 @@ function Main() {
           } else if (isCircleGesture(points.current)) {
             setMode('split');
           } else if (Math.abs(g.dx) > 50 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5) {
-            setMode(g.dx > 0 ? 'calendar' : 'memo');
+            if (g.dx > 0 && modeRef.current === 'calendar') {
+              // カレンダーだけの画面で左→右：前の週へ
+              setWeekOffset((w) => w - 1);
+            } else if (g.dx < 0 && modeRef.current === 'memo') {
+              // メモだけの画面で右→左：次の週へ
+              setWeekOffset((w) => w + 1);
+            } else {
+              setMode(g.dx > 0 ? 'calendar' : 'memo');
+            }
           }
           points.current = [];
         },
