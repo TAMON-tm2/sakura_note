@@ -1,7 +1,7 @@
 // 画面下の単語の行（いつも表示）：「＋」で単語を追加し、タップで次に置く記録の単語を選ぶ
 // 色・形・締切/TODO などは、タップして記録を置いたときに開く詳細画面で決める
 import { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SAKURA } from './theme';
 import { VERSION_LABEL } from './version';
 
@@ -20,6 +20,14 @@ export default function Toolbar({ words, setWords, word, setWord }) {
   };
 
   const removeWord = (w) => {
+    // Web 版では Alert が出ないので、ブラウザの確認ダイアログを使う
+    if (Platform.OS === 'web') {
+      if (window.confirm(`「${w}」を候補から消しますか？\n（置いた記録は消えません）`)) {
+        setWords(words.filter((x) => x !== w));
+        if (word === w) setWord('');
+      }
+      return;
+    }
     Alert.alert('単語を削除', `「${w}」を候補から消しますか？\n（置いた記録は消えません）`, [
       { text: 'やめる', style: 'cancel' },
       {

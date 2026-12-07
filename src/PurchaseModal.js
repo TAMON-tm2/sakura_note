@@ -1,6 +1,6 @@
 // 購入記録の詳細（作成日時・場所・品名・購入/予定・日付・バーコードで商品情報）
 import { useState } from 'react';
-import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import BarcodeScanner from './BarcodeScanner';
 import { KIND } from './PurchaseList';
 import { lookupBarcode, searchUrl } from './barcode';
@@ -112,10 +112,12 @@ export default function PurchaseModal({ item, isNew, onChange, onDelete, onClose
                   <Text style={styles.label}>{isNew ? '取得中…' : '記録なし'}</Text>
                 )}
               </View>
-              {/* カメラ：バーコードを写して商品情報を取得 */}
-              <Pressable onPress={() => setScan(true)} style={styles.cam} hitSlop={6}>
-                <Text style={{ fontSize: 26 }}>📷</Text>
-              </Pressable>
+              {/* カメラ：バーコードを写して商品情報を取得（Web 版ではカメラを使わないので出さない） */}
+              {Platform.OS !== 'web' ? (
+                <Pressable onPress={() => setScan(true)} style={styles.cam} hitSlop={6}>
+                  <Text style={{ fontSize: 26 }}>📷</Text>
+                </Pressable>
+              ) : null}
             </View>
 
             <View style={styles.row}>
