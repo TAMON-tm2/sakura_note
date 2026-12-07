@@ -2,6 +2,7 @@
 // ・タップした場所に「作成日時・色・形・単語」を記録
 // ・右へスワイプ＝カレンダーだけ、左へスワイプ＝メモだけ、丸を描く（または真ん中の丸ボタン）＝半々
 // ・カレンダーだけのときに右へスワイプ＝前の週、メモだけのときに左へスワイプ＝次の週
+// ・月タブでは右へスワイプ＝前の月、左へスワイプ＝次の月
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -172,11 +173,20 @@ function Main() {
   }, [mode, calView, ratio]);
 
   // ---- スワイプ・丸描きの判定 ----
+  // 指を置いた位置と今の位置は、自分で記録した座標から求める
+  // （PanResponder の移動量 g.dx は、月表示などで前の操作の値が残ってずれることがあったため使わない）
   const points = useRef([]);
   const addPoint = (x, y) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const p = points.current;
     const last = p[p.length - 1];
     if (!last || Math.hypot(x - last.x, y - last.y) > 6) p.push({ x, y });
+  };
+  // 指を置いた位置から (x, y) までの移動量
+  const moved = (x, y) => {
+    const s = points.current[0];
+    if (!s || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return { dx: x - s.x, dy: y - s.y };
   };
   const pan = useMemo(
     () =>
@@ -187,14 +197,17 @@ function Main() {
           return false;
         },
         // 指が少し動いたらジェスチャーとして扱う（ただのタップは記録になる）
-        onMoveShouldSetPanResponderCapture: (_, g) => {
+        onMoveShouldSetPanResponderCapture: (e, g) => {
           // 2本指はピンチ（文字の大きさ）として扱う
-          if (g.numberActiveTouches >= 2) return true;
+          const touches = e.nativeEvent.touches;
+          if (g.numberActiveTouches >= 2 || (touches && touches.length >= 2)) return true;
           if (dragState.active) return false; // 記録を動かしている最中
-          addPoint(g.moveX, g.moveY);
-          if (Math.hypot(g.dx, g.dy) <= 18) return false;
+          const { pageX, pageY } = e.nativeEvent;
+          addPoint(pageX, pageY);
+          const m = moved(pageX, pageY);
+          if (!m || Math.hypot(m.dx, m.dy) <= 18) return false;
           // 月表示や、拡大して縦にスクロールできる週表示では、横向きの動きだけをスワイプとして扱う
-          if (calViewRef.current !== 'week' || scaleRef.current > 1) return Math.abs(g.dx) > Math.abs(g.dy);
+          if (calViewRef.current !== 'week' || scaleRef.current > 1) return Math.abs(m.dx) > Math.abs(m.dy);
           return true;
         },
         onPanResponderMove: (e, g) => {
@@ -210,7 +223,7 @@ function Main() {
             return;
           }
           pinch.current = null;
-          if (!pinched.current) addPoint(g.moveX, g.moveY);
+          if (!pinched.current) addPoint(e.nativeEvent.pageX, e.nativeEvent.pageY);
         },
         onPanResponderTerminationRequest: () => false,
         onPanResponderTerminate: () => {
@@ -218,7 +231,7 @@ function Main() {
           pinched.current = false;
           points.current = [];
         },
-        onPanResponderRelease: (_, g) => {
+        onPanResponderRelease: (e) => {
           // ピンチした後は、スワイプや丸の判定をしない
           if (pinched.current) {
             pinch.current = null;
@@ -226,11 +239,19 @@ function Main() {
             points.current = [];
             return;
           }
-          if (calViewRef.current !== 'week') {
-            // 月・購入タブはフリーメモを出さないので、スワイプで画面を切り替えない
+          // 指を離した位置（取れなければ最後に記録した位置）までの移動量
+          addPoint(e.nativeEvent.pageX, e.nativeEvent.pageY);
+          const last = points.current[points.current.length - 1];
+          const g = (last && moved(last.x, last.y)) || { dx: 0, dy: 0 };
+          const horizontal = Math.abs(g.dx) > 50 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5;
+          if (calViewRef.current === 'month') {
+            // 月タブ：左→右で前の月、右→左で次の月
+            if (horizontal) setMonthOffset((m) => m + (g.dx > 0 ? -1 : 1));
+          } else if (calViewRef.current !== 'week') {
+            // 購入タブはフリーメモを出さないので、スワイプで画面を切り替えない
           } else if (isCircleGesture(points.current)) {
             setMode('split');
-          } else if (Math.abs(g.dx) > 50 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5) {
+          } else if (horizontal) {
             if (g.dx > 0 && modeRef.current === 'calendar') {
               // カレンダーだけの画面で左→右：前の週へ
               setWeekOffset((w) => w - 1);
