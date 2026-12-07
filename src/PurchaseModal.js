@@ -5,72 +5,13 @@ import BarcodeScanner from './BarcodeScanner';
 import { KIND } from './PurchaseList';
 import { lookupBarcode, searchUrl } from './barcode';
 import { SAKURA } from './theme';
-import { addDays, dayKey, formatDateTime, formatDay, keyToDate } from './dateUtil';
-
-// 次の購入予定の選択肢：[表示, 数, 'd'=日 / 'm'=月]
-const NEXT = [
-  ['1週間', 7, 'd'],
-  ['2週間', 14, 'd'],
-  ['3週間', 21, 'd'],
-  ['1ヶ月', 1, 'm'],
-  ['3ヶ月', 3, 'm'],
-  ['半年', 6, 'm'],
-  ['1年', 12, 'm'],
-];
-
-// n か月後（月末は調整：1/31 の1か月後 → 2/28）
-function addMonths(key, n) {
-  const d = keyToDate(key);
-  const t = new Date(d.getFullYear(), d.getMonth() + n, 1);
-  const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
-  t.setDate(Math.min(d.getDate(), last));
-  return dayKey(t);
-}
-
-// 日付を選ぶ小さなカレンダー（月曜はじまり）
-function MiniCalendar({ base, offset, setOffset, onPick }) {
-  const b = keyToDate(base);
-  const first = new Date(b.getFullYear(), b.getMonth() + offset, 1);
-  const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const lead = (first.getDay() + 6) % 7;
-  const cells = [...Array(lead).fill(null), ...Array.from({ length: n }, (_, i) => i + 1)];
-  while (cells.length % 7) cells.push(null);
-  return (
-    <View style={styles.mini}>
-      <View style={styles.miniHead}>
-        <Pressable onPress={() => setOffset(offset - 1)} hitSlop={10}>
-          <Text style={styles.miniArrow}>‹</Text>
-        </Pressable>
-        <Text style={styles.miniTitle}>
-          {first.getFullYear()}年{first.getMonth() + 1}月
-        </Text>
-        <Pressable onPress={() => setOffset(offset + 1)} hitSlop={10}>
-          <Text style={styles.miniArrow}>›</Text>
-        </Pressable>
-      </View>
-      <View style={styles.miniGrid}>
-        {['月', '火', '水', '木', '金', '土', '日'].map((w) => (
-          <Text key={w} style={styles.miniWd}>{w}</Text>
-        ))}
-        {cells.map((d, i) => {
-          if (!d) return <View key={i} style={styles.miniCell} />;
-          const key = dayKey(new Date(first.getFullYear(), first.getMonth(), d));
-          return (
-            <Pressable key={i} style={[styles.miniCell, key === base && styles.miniBase]} onPress={() => onPick(key)}>
-              <Text style={[styles.miniDay, i % 7 === 5 && { color: SAKURA.sat }, i % 7 === 6 && { color: SAKURA.sun }]}>{d}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
+import { addDays, formatDateTime, formatDay } from './dateUtil';
+import { DateChoices } from './DatePick';
 
 export default function PurchaseModal({ item, isNew, onChange, onDelete, onClose, onAddNext }) {
   const [scan, setScan] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const [cal, setCal] = useState(null); // カレンダー入力：表示中の月のずれ（null＝閉じている）
   if (!item) return null;
   const set = (patch) => onChange({ ...item, ...patch });
   const pr = item.product;
@@ -194,32 +135,7 @@ export default function PurchaseModal({ item, isNew, onChange, onDelete, onClose
           <View style={styles.next}>
           {/* 同じ品物の次回の予定をすぐ作る（スクロールしなくても見えるよう下に固定） */}
             <Text style={styles.label}>📅 次の購入予定を作る（{formatDay(item.day)} から）</Text>
-            <View style={styles.row}>
-              {NEXT.map(([label, n, unit]) => (
-                <Pressable
-                  key={label}
-                  onPress={() => onAddNext(item, unit === 'm' ? addMonths(item.day, n) : addDays(item.day, n))}
-                  style={styles.addBtn}
-                >
-                  <Text style={styles.addText}>{label}</Text>
-                </Pressable>
-              ))}
-              <Pressable onPress={() => setCal(cal ? null : 0)} style={[styles.addBtn, cal !== null && styles.addOn]}>
-                <Text style={styles.addText}>🗓 カレンダー</Text>
-              </Pressable>
-            </View>
-            {cal !== null ? (
-              <MiniCalendar
-                base={item.day}
-                offset={cal}
-                setOffset={setCal}
-                onPick={(key) => {
-                  setCal(null);
-                  onAddNext(item, key);
-                }}
-              />
-            ) : null}
-
+            <DateChoices base={item.day} onPick={(key) => onAddNext(item, key)} />
           </View>
           {/* 削除・閉じるはスクロールしなくても見えるよう、いつも下に固定 */}
           <View style={styles.btns}>
@@ -267,18 +183,6 @@ const styles = StyleSheet.create({
   pName: { fontSize: 15, fontWeight: 'bold', color: SAKURA.text },
   pText: { fontSize: 12, color: SAKURA.text },
   next: { gap: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: SAKURA.line },
-  addBtn: { alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14, borderWidth: 1, borderColor: SAKURA.line },
-  addText: { fontSize: 12, color: '#1E88E5' },
-  addOn: { backgroundColor: '#E3F2FD', borderColor: '#1E88E5' },
-  mini: { borderWidth: 1, borderColor: SAKURA.line, borderRadius: 8, padding: 6 },
-  miniHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
-  miniArrow: { fontSize: 22, color: SAKURA.main },
-  miniTitle: { fontSize: 14, fontWeight: 'bold', color: SAKURA.text },
-  miniGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  miniWd: { width: '14.28%', textAlign: 'center', fontSize: 11, color: SAKURA.sub },
-  miniCell: { width: '14.28%', height: 32, alignItems: 'center', justifyContent: 'center' },
-  miniBase: { backgroundColor: SAKURA.light, borderRadius: 16 },
-  miniDay: { fontSize: 14, color: SAKURA.text },
   btns: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   btn: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8 },
   btnMain: { backgroundColor: SAKURA.main },

@@ -14,6 +14,7 @@ import SettingsMenu, { mergeById } from './src/SettingsMenu';
 import { isCircleGesture } from './src/gesture';
 import { loadData, saveData } from './src/storage';
 import { getCurrentPlace } from './src/location';
+import { monthOffsetFor, weekOffsetFor } from './src/dateUtil';
 import { dragState } from './src/drag';
 import { MAX_SCALE, MIN_SCALE, ScaleContext } from './src/scale';
 import { COLORS, DEFAULT_WORDS, MENU_COLORS, REMOVED_WORDS, SAKURA, WORDS_VERSION } from './src/theme';
@@ -303,6 +304,11 @@ function Main() {
         onChange={updateStamp}
         onDelete={deleteStamp}
         onClose={closeEdit}
+        onMoved={(key) => {
+          // 移動した先が見えるよう、週・月の表示をその日に合わせる
+          setWeekOffset(weekOffsetFor(key));
+          setMonthOffset(monthOffsetFor(key));
+        }}
       />
 
       <PurchaseModal

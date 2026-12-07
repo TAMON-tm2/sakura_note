@@ -3,10 +3,11 @@ import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, Vie
 import { ShapeIcon } from './Stamp';
 import TimeRangeBar from './TimeRangeBar';
 import { COLORS, SAKURA, SHAPES, TASK_SHAPES } from './theme';
-import { addDays, dayKey, formatDateTime, formatDay, formatMin } from './dateUtil';
+import { addDays, dayKey, diffDays, formatDateTime, formatDay, formatMin, keyToDate, memoWeek, mondayKey } from './dateUtil';
+import { DateChoices } from './DatePick';
 
 
-export default function EditModal({ stamp, isNew, words = [], onChange, onDelete, onClose }) {
+export default function EditModal({ stamp, isNew, words = [], onChange, onDelete, onClose, onMoved }) {
   if (!stamp) return null;
   const set = (patch) => onChange({ ...stamp, ...patch });
   const isTask = TASK_SHAPES.includes(stamp.shape);
@@ -28,6 +29,22 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
   const moveEnd = (d) => {
     const ne = addDays(stamp.endDay, d);
     set({ endDay: startDay && ne < startDay ? startDay : ne });
+  };
+
+  // 移動：この記録を選んだ日へ動かす（「〜まで」・開始日・終了日も同じ日数だけずらす。長押しで動かしたときと同じ）
+  //   カレンダー：置いた日を移動 ／ フリーメモ：置いた週を移動
+  const baseDay = isCal ? stamp.day : memoWeek(stamp);
+  const moveTo = (key) => {
+    const to = isCal ? key : mondayKey(keyToDate(key));
+    const d = diffDays(baseDay, to);
+    if (!d) return;
+    const shift = (k) => (k ? addDays(k, d) : k);
+    set(
+      isCal
+        ? { day: to, endDay: shift(stamp.endDay) }
+        : { week: to, startDay: shift(stamp.startDay), endDay: shift(stamp.endDay) }
+    );
+    if (onMoved) onMoved(to); // 移動先が見えるよう、カレンダーの表示もその週・月にする
   };
 
   return (
@@ -202,6 +219,15 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
             </>
           )}
 
+          {/* 移動：購入の「次の購入予定」と同じ選び方（1週間後〜1年後・カレンダー） */}
+          <View style={styles.move}>
+            <Text style={styles.label}>
+              📅 移動（{formatDay(baseDay)}
+              {isCal ? '' : ' の週'} から）
+            </Text>
+            <DateChoices base={baseDay} onPick={moveTo} />
+          </View>
+
           <View style={styles.btns}>
             <Pressable onPress={() => onDelete(stamp)} style={styles.btn}>
               <Text style={[styles.btnText, { color: SAKURA.sun }]}>{isNew ? '取消' : '削除'}</Text>
@@ -292,6 +318,7 @@ const styles = StyleSheet.create({
   colorOn: { borderColor: '#333' },
   shape: { width: 32, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   shapeOn: { backgroundColor: SAKURA.light, borderWidth: 1.5, borderColor: SAKURA.main },
+  move: { gap: 6, paddingTop: 8, marginTop: 4, borderTopWidth: 1, borderTopColor: SAKURA.line },
   btns: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
   btn: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8 },
   btnMain: { backgroundColor: SAKURA.main },
