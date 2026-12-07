@@ -29,3 +29,15 @@ export const SAKURA = {
   sat: '#1E6FD9',
   sun: '#D93A3A',
 };
+
+// 設定メニュー（右下の ⋮）の色
+export const MENU_COLORS = {
+  main: SAKURA.main,
+  light: SAKURA.light,
+  line: SAKURA.line,
+  text: SAKURA.text,
+  sub: SAKURA.sub,
+  bg: SAKURA.bg,
+  danger: SAKURA.sun,
+  ok: '#43A047',
+};

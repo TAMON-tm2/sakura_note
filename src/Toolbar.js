@@ -2,10 +2,11 @@
 // 色・形・締切/TODO などは、タップして記録を置いたときに開く詳細画面で決める
 import { useState } from 'react';
 import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SAKURA } from './theme';
+import { MENU_COLORS, SAKURA } from './theme';
+import { MenuButton } from './SettingsMenu';
 import { VERSION_LABEL } from './version';
 
-export default function Toolbar({ words, setWords, word, setWord, onBackup }) {
+export default function Toolbar({ words, setWords, word, setWord, onMenu }) {
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
 
@@ -61,16 +62,12 @@ export default function Toolbar({ words, setWords, word, setWord, onBackup }) {
         ))}
         <Chip label="＋" onPress={() => setAdding(true)} />
       </ScrollView>
-      {/* バックアップ・復元 */}
-      {onBackup ? (
-        <Pressable onPress={onBackup} hitSlop={6} style={styles.backupBtn}>
-          <Text style={styles.backupText}>💾</Text>
-        </Pressable>
-      ) : null}
       {/* バージョン（どのビルドが入っているかの確認用） */}
       <Text style={styles.version} numberOfLines={1}>
         {VERSION_LABEL}
       </Text>
+      {/* 右下の ⋮：設定（データの書き出し・読み込みなど） */}
+      {onMenu ? <MenuButton onPress={onMenu} colors={MENU_COLORS} style={{ marginLeft: 6 }} /> : null}
 
       <Modal visible={adding} transparent animationType="fade" onRequestClose={() => setAdding(false)}>
         <View style={styles.backdrop}>
@@ -110,16 +107,6 @@ function Chip({ label, on, onPress, onLongPress }) {
 
 const styles = StyleSheet.create({
   version: { fontSize: 10, color: SAKURA.sub, marginLeft: 6 },
-  backupBtn: {
-    marginLeft: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: SAKURA.line,
-    backgroundColor: '#fff',
-  },
-  backupText: { fontSize: 15 },
   bar: {
     backgroundColor: '#fff',
     borderTopWidth: 1,

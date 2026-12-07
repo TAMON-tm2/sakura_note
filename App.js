@@ -10,13 +10,13 @@ import MemoPane from './src/MemoPane';
 import Toolbar from './src/Toolbar';
 import EditModal from './src/EditModal';
 import PurchaseModal from './src/PurchaseModal';
-import BackupModal, { mergeById } from './src/BackupModal';
+import SettingsMenu, { mergeById } from './src/SettingsMenu';
 import { isCircleGesture } from './src/gesture';
 import { loadData, saveData } from './src/storage';
 import { getCurrentPlace } from './src/location';
 import { dragState } from './src/drag';
 import { MAX_SCALE, MIN_SCALE, ScaleContext } from './src/scale';
-import { COLORS, DEFAULT_WORDS, REMOVED_WORDS, SAKURA, WORDS_VERSION } from './src/theme';
+import { COLORS, DEFAULT_WORDS, MENU_COLORS, REMOVED_WORDS, SAKURA, WORDS_VERSION } from './src/theme';
 
 const RATIO = { split: 0.5, calendar: 1, memo: 0 };
 
@@ -47,7 +47,7 @@ function Main() {
   calViewRef.current = calView;
   const [mode, setMode] = useState('split');
   const [editingId, setEditingId] = useState(null);
-  const [backupOpen, setBackupOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false); // 右下の ⋮（設定）メニュー
   // 文字の大きさ（ピンチイン／アウトで変える）
   const [textScale, setTextScale] = useState(1);
   const scaleRef = useRef(1);
@@ -270,15 +270,16 @@ function Main() {
         setWords={setWords}
         word={tool.word || ''}
         setWord={(w) => setTool({ ...tool, word: w })}
-        onBackup={() => setBackupOpen(true)}
+        onMenu={() => setMenuOpen(true)}
       />
 
-      {/* 予定・メモ・購入の記録と単語を保存（色や文字の大きさなどの設定は保存しない）。
-          sakura_buy のバックアップからは、購入の記録だけを復元できる */}
-      <BackupModal
-        visible={backupOpen}
+      {/* 設定メニュー：予定・メモ・購入の記録と単語を書き出し・読み込み（色や文字の大きさなどの設定は含めない）。
+          sakura_buy で書き出したファイルからは、購入の記録だけを読み込める */}
+      <SettingsMenu
+        visible={menuOpen}
         app="sakura_note"
         accept={['sakura_note', 'sakura_buy']}
+        colors={MENU_COLORS}
         summary={`予定・メモ ${stamps.length} 件・購入 ${purchases.length} 件・単語 ${words.length} 個`}
         getData={() => ({ stamps, purchases, words })}
         onRestore={(b) => {
@@ -289,10 +290,10 @@ function Main() {
           setStamps(st.list);
           setPurchases(pu.list);
           if (newWords.length) setWords([...words, ...newWords]);
-          const from = b.app === 'sakura_buy' ? '（sakura_buy のバックアップから購入の記録を読み込みました）' : '';
+          const from = b.app === 'sakura_buy' ? '（sakura_buy で書き出したファイルから、購入の記録を読み込みました）' : '';
           return `予定・メモ ${st.added} 件、購入 ${pu.added} 件、単語 ${newWords.length} 個を追加しました${from}。`;
         }}
-        onClose={() => setBackupOpen(false)}
+        onClose={() => setMenuOpen(false)}
       />
 
       <EditModal
