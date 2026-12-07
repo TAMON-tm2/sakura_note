@@ -353,6 +353,7 @@ function Main() {
       />
 
       <EditModal
+        key={editing ? editing.id : 'none'}
         stamp={editing}
         isNew={!!editing && editing.id === newId}
         words={words}

@@ -1,5 +1,8 @@
 // 置いた記録をタップしたときの詳細（作成日時の確認・変更・削除）
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import BarcodeScanner from './BarcodeScanner';
+import { lookupBarcode, searchUrl } from './barcode';
 import { ShapeIcon } from './Stamp';
 import TimeRangeBar from './TimeRangeBar';
 import { COLORS, SAKURA, SHAPES, TASK_SHAPES } from './theme';
@@ -8,8 +11,28 @@ import { DateChoices } from './DatePick';
 
 
 export default function EditModal({ stamp, isNew, words = [], onChange, onDelete, onClose, onCopy }) {
+  const [scan, setScan] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
   if (!stamp) return null;
   const set = (patch) => onChange({ ...stamp, ...patch });
+  const pr = stamp.product;
+
+  // カメラ（購入と同じ）：バーコードで商品情報を取得 ／ 画像検索で見つけたページを保存
+  //   単語が空なら商品名（ページ名）を単語に入れる
+  const onScanned = async (code) => {
+    setScan(false);
+    setBusy(true);
+    setMsg('');
+    const info = await lookupBarcode(code);
+    setBusy(false);
+    if (info) {
+      onChange({ ...stamp, barcode: code, product: info, word: stamp.word || [info.brand, info.name].filter(Boolean).join(' ') });
+    } else {
+      onChange({ ...stamp, barcode: code });
+      setMsg('商品情報が見つかりませんでした（単語は手入力してください）');
+    }
+  };
   const isTask = TASK_SHAPES.includes(stamp.shape);
   const isCal = stamp.area === 'cal';
 
@@ -71,6 +94,12 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
                 <Text style={styles.label}>{isNew ? '取得中…' : '記録なし'}</Text>
               )}
             </View>
+            {/* カメラ：バーコード・画像検索（Web 版ではカメラを使わないので出さない） */}
+            {Platform.OS !== 'web' ? (
+              <Pressable onPress={() => setScan(true)} style={styles.cam} hitSlop={6}>
+                <Text style={{ fontSize: 26 }}>📷</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {isTask ? (
@@ -98,6 +127,46 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
                   <Text style={[styles.chipText, stamp.word === w && { color: '#fff' }]}>{w}</Text>
                 </Pressable>
               ))}
+            </View>
+          ) : null}
+
+          {busy ? <ActivityIndicator color={SAKURA.main} /> : null}
+          {msg ? <Text style={styles.warn}>{msg}</Text> : null}
+          {stamp.url ? (
+            <View style={styles.product}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>画像検索で保存したページ</Text>
+                <Pressable onPress={() => Linking.openURL(stamp.url)}>
+                  <Text style={styles.place} numberOfLines={2}>
+                    {stamp.urlTitle || stamp.url}
+                  </Text>
+                </Pressable>
+              </View>
+              <Pressable onPress={() => set({ url: '', urlTitle: '' })} hitSlop={8}>
+                <Text style={styles.label}>✕</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {stamp.barcode ? (
+            <View style={styles.product}>
+              {pr && pr.image ? <Image source={{ uri: pr.image }} style={styles.img} /> : null}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>バーコード：{stamp.barcode}</Text>
+                {pr ? (
+                  <>
+                    {pr.name ? <Text style={styles.pName}>{pr.name}</Text> : null}
+                    {pr.brand ? <Text style={styles.pText}>メーカー：{pr.brand}</Text> : null}
+                    {pr.quantity ? <Text style={styles.pText}>内容量：{pr.quantity}</Text> : null}
+                    {pr.category ? <Text style={styles.pText}>分類：{pr.category}</Text> : null}
+                  </>
+                ) : null}
+                <Pressable onPress={() => Linking.openURL(searchUrl(stamp.barcode))}>
+                  <Text style={styles.place}>Webで調べる</Text>
+                </Pressable>
+              </View>
+              <Pressable onPress={() => set({ barcode: '', product: null })} hitSlop={8}>
+                <Text style={styles.label}>✕</Text>
+              </Pressable>
             </View>
           ) : null}
 
@@ -239,6 +308,15 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
           </ScrollView>
         </Pressable>
       </Pressable>
+      <BarcodeScanner
+        visible={scan}
+        onScanned={onScanned}
+        onSaveUrl={({ url, title }) => {
+          setScan(false);
+          set({ url, urlTitle: title, word: !stamp.word || stamp.word === stamp.urlTitle ? title : stamp.word });
+        }}
+        onClose={() => setScan(false)}
+      />
     </Modal>
   );
 }
@@ -318,6 +396,12 @@ const styles = StyleSheet.create({
   colorOn: { borderColor: '#333' },
   shape: { width: 32, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   shapeOn: { backgroundColor: SAKURA.light, borderWidth: 1.5, borderColor: SAKURA.main },
+  cam: { width: 48, height: 48, borderRadius: 24, backgroundColor: SAKURA.light, alignItems: 'center', justifyContent: 'center' },
+  warn: { fontSize: 12, color: SAKURA.sun },
+  product: { flexDirection: 'row', gap: 10, padding: 8, borderRadius: 8, backgroundColor: SAKURA.bg },
+  img: { width: 64, height: 64, borderRadius: 6, backgroundColor: '#eee' },
+  pName: { fontSize: 15, fontWeight: 'bold', color: SAKURA.text },
+  pText: { fontSize: 12, color: SAKURA.text },
   move: { gap: 6, paddingTop: 8, marginTop: 4, borderTopWidth: 1, borderTopColor: SAKURA.line },
   btns: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
   btn: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8 },
