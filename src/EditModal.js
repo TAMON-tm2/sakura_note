@@ -31,7 +31,8 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
     set({ endDay: startDay && ne < startDay ? startDay : ne });
   };
 
-  // 移動：この記録を選んだ日へ動かす（「〜まで」・開始日・終了日も同じ日数だけずらす。長押しで動かしたときと同じ）
+  // 移動：この記録を選んだ日へ動かし、詳細を閉じてその週を表示する
+  //   （「〜まで」・開始日・終了日も同じ日数だけずらす。長押しで動かしたときと同じ）
   //   カレンダー：置いた日を移動 ／ フリーメモ：置いた週を移動
   const baseDay = isCal ? stamp.day : memoWeek(stamp);
   const moveTo = (key) => {
@@ -44,7 +45,8 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
         ? { day: to, endDay: shift(stamp.endDay) }
         : { week: to, startDay: shift(stamp.startDay), endDay: shift(stamp.endDay) }
     );
-    if (onMoved) onMoved(to); // 移動先が見えるよう、カレンダーの表示もその週・月にする
+    if (onMoved) onMoved(to); // 移動先が見えるよう、カレンダーをその週の表示にする
+    onClose(); // 移動したら詳細を閉じる
   };
 
   return (

@@ -305,9 +305,10 @@ function Main() {
         onDelete={deleteStamp}
         onClose={closeEdit}
         onMoved={(key) => {
-          // 移動した先が見えるよう、週・月の表示をその日に合わせる
+          // 移動した先が見えるよう、その日の週を表示する（月表示から開いたときも週表示にする）
           setWeekOffset(weekOffsetFor(key));
           setMonthOffset(monthOffsetFor(key));
+          setCalView('week');
         }}
       />
 
