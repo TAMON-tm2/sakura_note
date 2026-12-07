@@ -101,6 +101,22 @@ function Main() {
       if (loc) setStamps((prev) => prev.map((x) => (x.id === id ? { ...x, location: loc } : x)));
     });
   };
+  // 移動&コピー：詳細画面で選んだ日に、同じ内容の記録を新しく追加する（元の記録はそのまま）
+  //   作成日時・場所はコピーしたときのもの、締切・TODO の完了チェックは未完了にする
+  const copyStamp = (st, to) => {
+    if (st.shape === 'none' && !(st.word || '').trim()) return; // 何も表示できない記録はコピーしない
+    const now = new Date();
+    const id = `${now.getTime()}-${Math.random().toString(36).slice(2, 7)}`;
+    const { location, done, ...rest } = st;
+    setStamps((prev) => [...prev, { ...rest, id, createdAt: now.toISOString() }]);
+    getCurrentPlace().then((loc) => {
+      if (loc) setStamps((prev) => prev.map((x) => (x.id === id ? { ...x, location: loc } : x)));
+    });
+    // コピー先が見えるよう、その日の週を表示する（月表示から開いたときも週表示にする）
+    setWeekOffset(weekOffsetFor(to));
+    setMonthOffset(monthOffsetFor(to));
+    setCalView('week');
+  };
   const updateStamp = (st) => {
     setStamps((prev) => prev.map((x) => (x.id === st.id ? st : x)));
     // 置いたばかりの記録で選んだ色・形は、次に置くときの初期値にする
@@ -304,12 +320,7 @@ function Main() {
         onChange={updateStamp}
         onDelete={deleteStamp}
         onClose={closeEdit}
-        onMoved={(key) => {
-          // 移動した先が見えるよう、その日の週を表示する（月表示から開いたときも週表示にする）
-          setWeekOffset(weekOffsetFor(key));
-          setMonthOffset(monthOffsetFor(key));
-          setCalView('week');
-        }}
+        onCopy={copyStamp}
       />
 
       <PurchaseModal

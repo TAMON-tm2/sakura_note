@@ -7,7 +7,7 @@ import { addDays, dayKey, diffDays, formatDateTime, formatDay, formatMin, keyToD
 import { DateChoices } from './DatePick';
 
 
-export default function EditModal({ stamp, isNew, words = [], onChange, onDelete, onClose, onMoved }) {
+export default function EditModal({ stamp, isNew, words = [], onChange, onDelete, onClose, onCopy }) {
   if (!stamp) return null;
   const set = (patch) => onChange({ ...stamp, ...patch });
   const isTask = TASK_SHAPES.includes(stamp.shape);
@@ -31,22 +31,20 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
     set({ endDay: startDay && ne < startDay ? startDay : ne });
   };
 
-  // 移動：この記録を選んだ日へ動かし、詳細を閉じてその週を表示する
-  //   （「〜まで」・開始日・終了日も同じ日数だけずらす。長押しで動かしたときと同じ）
-  //   カレンダー：置いた日を移動 ／ フリーメモ：置いた週を移動
+  // 移動&コピー：この記録は残したまま、選んだ日に同じ内容の記録を追加し、詳細を閉じてその週を表示する
+  //   （「〜まで」・開始日・終了日も同じ日数だけずらす）
+  //   カレンダー：選んだ日に追加 ／ フリーメモ：選んだ日の週に追加
   const baseDay = isCal ? stamp.day : memoWeek(stamp);
-  const moveTo = (key) => {
+  const copyTo = (key) => {
     const to = isCal ? key : mondayKey(keyToDate(key));
     const d = diffDays(baseDay, to);
-    if (!d) return;
+    if (!d) return; // 同じ日（週）へのコピーは重なるだけなのでしない
     const shift = (k) => (k ? addDays(k, d) : k);
-    set(
-      isCal
-        ? { day: to, endDay: shift(stamp.endDay) }
-        : { week: to, startDay: shift(stamp.startDay), endDay: shift(stamp.endDay) }
-    );
-    if (onMoved) onMoved(to); // 移動先が見えるよう、カレンダーをその週の表示にする
-    onClose(); // 移動したら詳細を閉じる
+    const patch = isCal
+      ? { day: to, endDay: shift(stamp.endDay) }
+      : { week: to, startDay: shift(stamp.startDay), endDay: shift(stamp.endDay) };
+    if (onCopy) onCopy({ ...stamp, ...patch }, to);
+    onClose();
   };
 
   return (
@@ -221,13 +219,13 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
             </>
           )}
 
-          {/* 移動：購入の「次の購入予定」と同じ選び方（1週間後〜1年後・カレンダー） */}
+          {/* 移動&コピー：購入の「次の購入予定」と同じ選び方（1週間後〜1年後・カレンダー） */}
           <View style={styles.move}>
             <Text style={styles.label}>
-              📅 移動（{formatDay(baseDay)}
+              📅 移動&コピー（{formatDay(baseDay)}
               {isCal ? '' : ' の週'} から）
             </Text>
-            <DateChoices base={baseDay} onPick={moveTo} />
+            <DateChoices base={baseDay} onPick={copyTo} />
           </View>
 
           <View style={styles.btns}>
