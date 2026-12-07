@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MonthGrid from './MonthGrid';
 import { ScaleContext } from './scale';
 import { ShapeIcon } from './Stamp';
-import { SAKURA, SHAPE_NAMES, TASK_SHAPES } from './theme';
+import { SAKURA, TASK_SHAPES, shapeName } from './theme';
 import { dayKey, formatDay, formatMin, getMonthDays, iconDay } from './dateUtil';
 
 // 期間の注記：⏰締切は「（12/1〜）」、それ以外は「（〜12/4）」
@@ -112,7 +112,7 @@ export default function MonthList({ monthOffset, stamps, onOpen, onPickDay }) {
                 numberOfLines={1}
               >
                 {st.time ? formatMin(st.time.start) + ' ' : ''}
-                {st.word || (st.shape === 'none' ? '・' : SHAPE_NAMES[st.shape])}
+                {st.word || (st.shape === 'none' ? '・' : shapeName(st.shape))}
                 {rangeNote(st)}
               </Text>
             </Pressable>

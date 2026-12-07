@@ -5,7 +5,7 @@ import BarcodeScanner from './BarcodeScanner';
 import { lookupBarcode, searchUrl } from './barcode';
 import { ShapeIcon } from './Stamp';
 import TimeRangeBar from './TimeRangeBar';
-import { COLORS, SAKURA, SHAPES, TASK_SHAPES } from './theme';
+import { COLORS, EMOJI_GROUPS, SAKURA, SHAPES, TASK_SHAPES, emojiOf, emojiShape } from './theme';
 import { addDays, dayKey, diffDays, formatDateTime, formatDay, formatMin, keyToDate, memoWeek, mondayKey } from './dateUtil';
 import { DateChoices } from './DatePick';
 
@@ -14,6 +14,11 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
   const [scan, setScan] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  // 絵文字の分類（いま選んでいる絵文字があればその分類から）
+  const [group, setGroup] = useState(() => {
+    const e = stamp && emojiOf(stamp.shape);
+    return Math.max(0, EMOJI_GROUPS.findIndex((g) => g.list.includes(e)));
+  });
   if (!stamp) return null;
   const set = (patch) => onChange({ ...stamp, ...patch });
   const pr = stamp.product;
@@ -192,6 +197,24 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
                 <ShapeIcon shape={s} color={stamp.color} size={20} />
               </Pressable>
             ))}
+          </View>
+          {/* 絵文字の形：分類を選んで、その候補から選ぶ */}
+          <View style={styles.row}>
+            {EMOJI_GROUPS.map((g, i) => (
+              <Pressable key={g.label} onPress={() => setGroup(i)} style={[styles.tab, group === i && styles.chipOn]}>
+                <Text style={[styles.tabText, group === i && { color: '#fff' }]}>{g.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={styles.row}>
+            {EMOJI_GROUPS[group].list.map((e) => {
+              const s = emojiShape(e);
+              return (
+                <Pressable key={e} onPress={() => set({ shape: s })} style={[styles.emoji, stamp.shape === s && styles.shapeOn]}>
+                  <Text style={styles.emojiText}>{e}</Text>
+                </Pressable>
+              );
+            })}
           </View>
 
           <Text style={styles.label}>時間</Text>
@@ -395,6 +418,10 @@ const styles = StyleSheet.create({
   color: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: '#fff' },
   colorOn: { borderColor: '#333' },
   shape: { width: 32, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  tab: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: SAKURA.line },
+  tabText: { fontSize: 12, color: SAKURA.text },
+  emoji: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  emojiText: { fontSize: 22, lineHeight: 28, textAlign: 'center', includeFontPadding: false },
   shapeOn: { backgroundColor: SAKURA.light, borderWidth: 1.5, borderColor: SAKURA.main },
   cam: { width: 48, height: 48, borderRadius: 24, backgroundColor: SAKURA.light, alignItems: 'center', justifyContent: 'center' },
   warn: { fontSize: 12, color: SAKURA.sun },

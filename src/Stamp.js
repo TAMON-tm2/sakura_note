@@ -4,7 +4,7 @@ import { useContext, useMemo, useRef, useState } from 'react';
 import { dragState } from './drag';
 import Svg, { Line, Polygon } from 'react-native-svg';
 import { ScaleContext } from './scale';
-import { EMOJI, TASK_SHAPES } from './theme';
+import { TASK_SHAPES, emojiOf } from './theme';
 import { formatDay, formatMin, stampFx, timeToFx } from './dateUtil';
 
 // '2026-12-08' → '12/8'
@@ -20,6 +20,29 @@ const STAR_POINTS = Array.from({ length: 10 }, (_, i) => {
 }).join(' ');
 
 export function ShapeIcon({ shape, color, size = S }) {
+  const emoji = emojiOf(shape);
+  if (emoji) {
+    // 締切・TODO・絵文字の形：絵文字は色が変えられないので、選んだ色の丸枠で囲む（ほかの形より少し大きく）
+    const z = size * 1.2;
+    return (
+      <View
+        style={{
+          width: z,
+          height: z,
+          borderRadius: z / 2,
+          borderWidth: 2,
+          borderColor: color,
+          backgroundColor: '#fff',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Text style={{ fontSize: z * 0.62, lineHeight: z * 0.78, textAlign: 'center', includeFontPadding: false }}>
+          {emoji}
+        </Text>
+      </View>
+    );
+  }
   switch (shape) {
     case 'none':
       // 図形なし：選ぶボタンでは「文」で表す（置いた記録は文字だけになる）
@@ -67,36 +90,6 @@ export function ShapeIcon({ shape, color, size = S }) {
           <Polygon points={STAR_POINTS} fill={color} />
         </Svg>
       );
-    case 'deadline':
-    case 'todo': {
-      // 絵文字は色が変えられないので、選んだ色の丸枠で囲む（ほかの形より少し大きく）
-      const z = size * 1.2;
-      return (
-        <View
-          style={{
-            width: z,
-            height: z,
-            borderRadius: z / 2,
-            borderWidth: 2,
-            borderColor: color,
-            backgroundColor: '#fff',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Text
-            style={{
-              fontSize: z * 0.62,
-              lineHeight: z * 0.78,
-              textAlign: 'center',
-              includeFontPadding: false,
-            }}
-          >
-            {EMOJI[shape]}
-          </Text>
-        </View>
-      );
-    }
     case 'circle':
     default:
       return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />;

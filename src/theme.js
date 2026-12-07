@@ -14,6 +14,20 @@ export const SHAPE_NAMES = {
   deadline: '締切',
   todo: 'TODO',
 };
+// 絵文字の形（詳細画面の候補から選ぶ）。保存するときは 'emoji:🛒' のように記録する
+export const EMOJI_GROUPS = [
+  { label: '生活', list: ['🛒', '🍙', '☕', '🍺', '🎂', '💊', '🏥', '🏠', '🧺', '🗑️', '💰', '✂️'] },
+  { label: '仕事・学校', list: ['💼', '📞', '✉️', '💻', '📚', '✏️', '📝', '🏫'] },
+  { label: 'おでかけ・趣味', list: ['🚃', '🚗', '✈️', '🏃', '⚽', '🎵', '🎮', '📷'] },
+  { label: '印・気持ち', list: ['❤️', '✨', '💡', '🎉', '⚠️', '❗', '❓', '🌸', '☀️', '☔', '🐶', '🐱'] },
+];
+export const emojiShape = (e) => `emoji:${e}`;
+// 形から表示する絵文字（締切・TODO・絵文字の形。ほかは null）
+export const emojiOf = (shape) =>
+  EMOJI[shape] || (typeof shape === 'string' && shape.startsWith('emoji:') ? shape.slice(6) : null);
+// 単語がないときに表示する名前
+export const shapeName = (shape) => SHAPE_NAMES[shape] || emojiOf(shape) || '';
+
 export const DEFAULT_WORDS = []; // 単語は自分で「＋」から追加する
 // 以前の初期単語で、もう使わないもの（保存済みの候補からも1回だけ取り除く）
 export const REMOVED_WORDS = ['予定', '重要', '済', '買物', 'アイデア'];
