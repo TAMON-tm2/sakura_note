@@ -1,5 +1,5 @@
 // 置いた記録をタップしたときの詳細（作成日時の確認・変更・削除）
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import BarcodeScanner from './BarcodeScanner';
@@ -20,6 +20,8 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
   const [group, setGroup] = useState(() =>
     Math.max(0, SHAPE_GROUPS.findIndex((g) => stamp && g.list.includes(stamp.shape))),
   );
+  const group0 = useRef(group); // 開いたときの分類（そこまで分類の行をスクロールする）
+  const tabsRef = useRef(null);
   if (!stamp) return null;
   const set = (patch) => onChange({ ...stamp, ...patch });
   const pr = stamp.product;
@@ -211,16 +213,27 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
           </View>
 
           {/* 形：分類を選んで、その候補から選ぶ（絵文字は絵文字のまま、図形は選んだ色で表示） */}
-          {/* 分類は1行に並べる */}
-          <View style={styles.tabs}>
+          {/* 分類は1行に並べ、入りきらない分は左右にスクロール（開いたときは選んでいる分類が見える位置へ） */}
+          <ScrollView
+            ref={tabsRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tabs}
+            keyboardShouldPersistTaps="handled"
+          >
             {SHAPE_GROUPS.map((g, i) => (
-              <Pressable key={g.label} onPress={() => setGroup(i)} style={[styles.tab, group === i && styles.chipOn]}>
+              <Pressable
+                key={g.label}
+                onPress={() => setGroup(i)}
+                onLayout={i === group0.current ? (e) => tabsRef.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 40), animated: false }) : undefined}
+                style={[styles.tab, group === i && styles.chipOn]}
+              >
                 <Text style={[styles.tabText, group === i && { color: '#fff' }]} numberOfLines={1}>
-                  {g.label}
+                  {g.icon} {g.label}
                 </Text>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
           <View style={styles.row}>
             {SHAPE_GROUPS[group].list.map((s) => {
               const e = emojiOf(s);
@@ -436,9 +449,9 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   smallBtn: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 12, borderWidth: 1, borderColor: SAKURA.line, backgroundColor: '#fff' },
   smallBtnText: { fontSize: 11, color: SAKURA.main },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 }, // 画面の狭い端末では欠けないよう折り返す
-  tab: { paddingHorizontal: 6, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: SAKURA.line },
-  tabText: { fontSize: 11, color: SAKURA.text },
+  tabs: { flexDirection: 'row', gap: 5, paddingRight: 4 },
+  tab: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 14, borderWidth: 1, borderColor: SAKURA.line },
+  tabText: { fontSize: 12, color: SAKURA.text },
   emoji: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   emojiText: { fontSize: 22, lineHeight: 28, textAlign: 'center', includeFontPadding: false },
   shapeOn: { backgroundColor: SAKURA.light, borderWidth: 1.5, borderColor: SAKURA.main },
