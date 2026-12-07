@@ -1,6 +1,7 @@
 // 置いた記録をタップしたときの詳細（作成日時の確認・変更・削除）
 import { useState } from 'react';
 import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import BarcodeScanner from './BarcodeScanner';
 import { lookupBarcode, searchUrl } from './barcode';
 import { ShapeIcon } from './Stamp';
@@ -14,6 +15,7 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
   const [scan, setScan] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [copied, setCopied] = useState(false);
   // 形の分類（いま選んでいる形が入っている分類から）
   const [group, setGroup] = useState(() =>
     Math.max(0, SHAPE_GROUPS.findIndex((g) => stamp && g.list.includes(stamp.shape))),
@@ -21,6 +23,16 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
   if (!stamp) return null;
   const set = (patch) => onChange({ ...stamp, ...patch });
   const pr = stamp.product;
+
+  // バーコードの名称をコピー → 単語の「貼り付け」で入れられる
+  const copyName = async (name) => {
+    await Clipboard.setStringAsync(name);
+    setCopied(true);
+  };
+  const pasteWord = async () => {
+    const text = ((await Clipboard.getStringAsync()) || '').trim();
+    if (text) set({ word: text });
+  };
 
   // カメラ（購入と同じ）：バーコードで商品情報を取得 ／ 画像検索で見つけたページを保存
   //   単語が空なら商品名（ページ名）を単語に入れる
@@ -114,12 +126,18 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
           ) : null}
 
           <Text style={styles.label}>単語</Text>
-          <TextInput
-            value={stamp.word}
-            onChangeText={(t) => set({ word: t })}
-            placeholder={stamp.shape === 'none' ? '文字を入力' : '（なし）'}
-            style={styles.input}
-          />
+          <View style={styles.nameRow}>
+            <TextInput
+              value={stamp.word}
+              onChangeText={(t) => set({ word: t })}
+              placeholder={stamp.shape === 'none' ? '文字を入力' : '（なし）'}
+              style={[styles.input, { flex: 1 }]}
+            />
+            {/* コピーした文字（バーコードの名称など）を単語に貼り付ける */}
+            <Pressable onPress={pasteWord} style={styles.smallBtn} hitSlop={4}>
+              <Text style={styles.smallBtnText}>📋 貼り付け</Text>
+            </Pressable>
+          </View>
           {words.length ? (
             <View style={styles.row}>
               {words.map((w) => (
@@ -158,7 +176,14 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
                 <Text style={styles.label}>バーコード：{stamp.barcode}</Text>
                 {pr ? (
                   <>
-                    {pr.name ? <Text style={styles.pName}>{pr.name}</Text> : null}
+                    {pr.name ? (
+                      <View style={styles.nameRow}>
+                        <Text style={[styles.pName, { flexShrink: 1 }]}>{pr.name}</Text>
+                        <Pressable onPress={() => copyName(pr.name)} style={styles.smallBtn} hitSlop={4}>
+                          <Text style={styles.smallBtnText}>{copied ? '✓ コピーしました' : '📋 名称コピー'}</Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
                     {pr.brand ? <Text style={styles.pText}>メーカー：{pr.brand}</Text> : null}
                     {pr.quantity ? <Text style={styles.pText}>内容量：{pr.quantity}</Text> : null}
                     {pr.category ? <Text style={styles.pText}>分類：{pr.category}</Text> : null}
@@ -408,6 +433,9 @@ const styles = StyleSheet.create({
   color: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: '#fff' },
   colorOn: { borderColor: '#333' },
   shape: { width: 32, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  smallBtn: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 12, borderWidth: 1, borderColor: SAKURA.line, backgroundColor: '#fff' },
+  smallBtnText: { fontSize: 11, color: SAKURA.main },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 }, // 画面の狭い端末では欠けないよう折り返す
   tab: { paddingHorizontal: 6, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: SAKURA.line },
   tabText: { fontSize: 11, color: SAKURA.text },
