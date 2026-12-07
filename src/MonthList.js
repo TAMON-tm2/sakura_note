@@ -1,11 +1,12 @@
-// 月表示：その月の毎日を上から並べ、各日の記録を一覧に書き出す
+// 月表示：月〜日を横に並べたカレンダー（週ごとに行）に、各日の記録を書き出す
 // 並び順：時間指定なし → 時間指定あり（開始の早い順）
 import { useContext } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import MonthGrid from './MonthGrid';
 import { ScaleContext } from './scale';
 import { ShapeIcon } from './Stamp';
 import { SAKURA, SHAPE_NAMES, TASK_SHAPES } from './theme';
-import { WEEKDAYS, dayKey, formatDay, formatMin, getMonthDays, iconDay } from './dateUtil';
+import { dayKey, formatDay, formatMin, getMonthDays, iconDay } from './dateUtil';
 
 // 期間の注記：⏰締切は「（12/1〜）」、それ以外は「（〜12/4）」
 function rangeNote(st) {
@@ -38,9 +39,8 @@ function itemsByDay(stamps) {
   return map;
 }
 
-// 2日以上の期間がある記録を集め、重ならないように列（レーン）を割り当てる
-const LANE_W = 7;
-const MAX_LANES = 4;
+// 2日以上の期間がある記録を集め、重ならないように段（レーン）を割り当てる
+const MAX_LANES = 3;
 function rangeLanes(stamps, firstKey, lastKey) {
   const ranges = [];
   stamps.forEach((st) => {
@@ -58,129 +58,75 @@ function rangeLanes(stamps, firstKey, lastKey) {
     laneEnds[lane] = r.end;
     r.lane = lane;
   });
-  const shown = ranges.filter((r) => r.lane < MAX_LANES);
-  return { ranges: shown, lanes: Math.min(laneEnds.length, MAX_LANES) };
+  return { ranges: ranges.filter((r) => r.lane < MAX_LANES), lanes: Math.min(laneEnds.length, MAX_LANES) };
 }
 
-// その日の行に、期間の線を1本ずつ描く（行をまたいでつながって見える）
-function RangeGutter({ ranges, lanes, dayKeyStr }) {
+// その日のマスの上部に、期間の線を横に引く（となりのマスとつながって見える）
+function RangeBars({ ranges, lanes, k }) {
   if (!lanes) return null;
   return (
-    <View pointerEvents="none" style={{ width: lanes * LANE_W + 4 }}>
-      {ranges
-        .filter((r) => r.start <= dayKeyStr && dayKeyStr <= r.end)
-        .map((r) => {
-          const isStart = r.start === dayKeyStr;
-          const isEnd = r.end === dayKeyStr;
-          const left = 2 + r.lane * LANE_W;
-          return (
-            <View key={r.id} style={StyleSheet.absoluteFill}>
-              <View
-                style={{
-                  position: 'absolute',
-                  left: left + 1.5,
-                  width: 3,
-                  top: isStart ? '50%' : 0,
-                  bottom: isEnd ? '50%' : 0,
-                  backgroundColor: r.color,
-                }}
-              />
-              {isStart || isEnd ? (
-                <View
-                  style={{
-                    position: 'absolute',
-                    left,
-                    top: '50%',
-                    marginTop: -3,
-                    width: 6,
-                    height: 6,
-                    borderRadius: 3,
-                    backgroundColor: r.color,
-                  }}
-                />
-              ) : null}
-            </View>
-          );
-        })}
+    <View pointerEvents="none" style={styles.bars}>
+      {Array.from({ length: lanes }, (_, lane) => {
+        const r = ranges.find((x) => x.lane === lane && x.start <= k && k <= x.end);
+        if (!r) return <View key={lane} style={styles.bar} />;
+        const s = r.start === k;
+        const e = r.end === k;
+        return (
+          <View
+            key={lane}
+            style={[
+              styles.bar,
+              { backgroundColor: r.color, marginLeft: s ? 2 : -3, marginRight: e ? 2 : -3 },
+              s && { borderTopLeftRadius: 2, borderBottomLeftRadius: 2 },
+              e && { borderTopRightRadius: 2, borderBottomRightRadius: 2 },
+            ]}
+          />
+        );
+      })}
     </View>
   );
 }
 
 export default function MonthList({ monthOffset, stamps, onOpen, onPickDay }) {
   const sc = useContext(ScaleContext); // ピンチで変える文字の倍率
-  const days = getMonthDays(monthOffset);
-  const todayKey = dayKey(new Date());
   const map = itemsByDay(stamps);
-  const { ranges, lanes } = rangeLanes(stamps, dayKey(days[0]), dayKey(days[days.length - 1]));
-
+  const md = getMonthDays(monthOffset);
+  const { ranges, lanes } = rangeLanes(stamps, dayKey(md[0]), dayKey(md[md.length - 1]));
   return (
-    <ScrollView style={styles.list}>
-      {days.map((d) => {
-        const key = dayKey(d);
-        const wd = d.getDay();
-        const color = wd === 0 ? SAKURA.sun : wd === 6 ? SAKURA.sat : SAKURA.text;
-        const items = map[key] || [];
-        return (
-          <View key={key} style={[styles.row, key === todayKey && styles.today, wd === 0 && styles.weekEnd]}>
-            {/* 日付をタップするとその週の表示へ */}
-            <Pressable style={styles.label} onPress={() => onPickDay(key)} hitSlop={4}>
-              <Text style={[styles.date, { color }]}>{d.getDate()}</Text>
-              <Text style={[styles.wd, { color }]}>{WEEKDAYS[wd]}</Text>
+    <MonthGrid
+      monthOffset={monthOffset}
+      renderTop={(k) => <RangeBars ranges={ranges} lanes={lanes} k={k} />}
+      onPressDate={onPickDay} // 日付の数字をタップするとその週の表示へ
+      renderDay={(key) =>
+        (map[key] || []).map((st) => {
+          const done = TASK_SHAPES.includes(st.shape) && st.done;
+          return (
+            <Pressable key={st.id} onPress={() => onOpen(st)} style={styles.item}>
+              {st.shape === 'none' ? null : (
+                <View style={done && { opacity: 0.45 }}>
+                  <ShapeIcon shape={st.shape} color={st.color} size={9 * sc} />
+                </View>
+              )}
+              <Text
+                style={[styles.word, { fontSize: 10 * sc }, st.shape === 'none' && { color: st.color, fontWeight: 'bold' }, done && styles.done]}
+                numberOfLines={1}
+              >
+                {st.time ? formatMin(st.time.start) + ' ' : ''}
+                {st.word || (st.shape === 'none' ? '・' : SHAPE_NAMES[st.shape])}
+                {rangeNote(st)}
+              </Text>
             </Pressable>
-            <RangeGutter ranges={ranges} lanes={lanes} dayKeyStr={key} />
-            <View style={styles.items}>
-              {items.map((st) => {
-                const done = TASK_SHAPES.includes(st.shape) && st.done;
-                return (
-                  <Pressable key={st.id} onPress={() => onOpen(st)} style={styles.item}>
-                    <View style={[styles.icon, { width: 18 * sc }, done && { opacity: 0.45 }]}>
-                      {st.shape === 'none' ? null : <ShapeIcon shape={st.shape} color={st.color} size={13 * sc} />}
-                    </View>
-                    {st.time ? (
-                      <Text style={[styles.time, { fontSize: 10 * sc }]}>
-                        {formatMin(st.time.start)}-{formatMin(st.time.end)}
-                      </Text>
-                    ) : null}
-                    <Text style={[styles.word, { fontSize: 12 * sc }, st.shape === 'none' && { color: st.color, fontWeight: 'bold' }, done && styles.done]} numberOfLines={1}>
-                      {st.word || (st.shape === 'none' ? '・' : SHAPE_NAMES[st.shape])}
-                      {rangeNote(st)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        );
-      })}
-    </ScrollView>
+          );
+        })
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  list: { flex: 1, backgroundColor: '#fff' },
-  row: {
-    flexDirection: 'row',
-    minHeight: 30,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: SAKURA.line,
-  },
-  weekEnd: { borderBottomWidth: 1.5, borderBottomColor: SAKURA.main },
-  today: { backgroundColor: '#FFF0F4' },
-  label: {
-    width: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: SAKURA.line,
-  },
-  date: { fontSize: 13, fontWeight: 'bold' },
-  wd: { fontSize: 10 },
-  items: { flex: 1, paddingVertical: 3, paddingHorizontal: 4, gap: 2, justifyContent: 'center' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 20 },
-  icon: { width: 18, alignItems: 'center' },
-  time: { fontSize: 10, color: SAKURA.sub },
-  word: { flexShrink: 1, fontSize: 12, color: SAKURA.text },
+  bars: { gap: 2, marginVertical: 2 },
+  bar: { height: 3 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 1, minHeight: 14 },
+  word: { flexShrink: 1, fontSize: 10, color: SAKURA.text },
   done: { textDecorationLine: 'line-through', color: '#999' },
 });

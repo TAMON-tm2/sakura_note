@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SAKURA } from './theme';
+import { VERSION_LABEL } from './version';
 
 export default function Toolbar({ words, setWords, word, setWord }) {
   const [adding, setAdding] = useState(false);
@@ -36,6 +37,7 @@ export default function Toolbar({ words, setWords, word, setWord }) {
     <View style={styles.bar}>
       <ScrollView
         horizontal
+        style={{ flex: 1 }}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
         keyboardShouldPersistTaps="handled"
@@ -51,6 +53,10 @@ export default function Toolbar({ words, setWords, word, setWord }) {
         ))}
         <Chip label="＋" onPress={() => setAdding(true)} />
       </ScrollView>
+      {/* バージョン（どのビルドが入っているかの確認用） */}
+      <Text style={styles.version} numberOfLines={1}>
+        {VERSION_LABEL}
+      </Text>
 
       <Modal visible={adding} transparent animationType="fade" onRequestClose={() => setAdding(false)}>
         <View style={styles.backdrop}>
@@ -89,6 +95,7 @@ function Chip({ label, on, onPress, onLongPress }) {
 }
 
 const styles = StyleSheet.create({
+  version: { fontSize: 10, color: SAKURA.sub, marginLeft: 6 },
   bar: {
     backgroundColor: '#fff',
     borderTopWidth: 1,
@@ -96,7 +103,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingTop: 6,
     paddingBottom: 4,
-    gap: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   color: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: '#fff' },

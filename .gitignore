@@ -3,3 +3,7 @@ node_modules/
 dist/
 web-build/
 *.log
+
+# 不要ファイル
+_to_delete/
+eas.json_org

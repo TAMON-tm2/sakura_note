@@ -1,5 +1,5 @@
 // 置いた記録をタップしたときの詳細（作成日時の確認・変更・削除）
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ShapeIcon } from './Stamp';
 import TimeRangeBar from './TimeRangeBar';
 import { COLORS, SAKURA, SHAPES, TASK_SHAPES } from './theme';
@@ -41,6 +41,18 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
               <Text style={styles.label}>作成日時</Text>
               <Text style={styles.time}>{formatDateTime(stamp.createdAt)}</Text>
               <Text style={styles.label}>{stamp.area === 'cal' ? `カレンダー：${stamp.day}` : 'フリーメモ'}</Text>
+              <Text style={styles.label}>場所</Text>
+              {stamp.location ? (
+                <Pressable
+                  onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${stamp.location.lat},${stamp.location.lng}`)}
+                >
+                  <Text style={styles.place}>
+                    {stamp.location.address || `${stamp.location.lat.toFixed(5)}, ${stamp.location.lng.toFixed(5)}`}（地図で見る）
+                  </Text>
+                </Pressable>
+              ) : (
+                <Text style={styles.label}>{isNew ? '取得中…' : '記録なし'}</Text>
+              )}
             </View>
           </View>
 
@@ -273,6 +285,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', gap: 14, alignItems: 'center', marginBottom: 4 },
   label: { fontSize: 12, color: SAKURA.sub },
   time: { fontSize: 16, color: SAKURA.text, fontWeight: 'bold' },
+  place: { fontSize: 13, color: '#1565C0', textDecorationLine: 'underline' },
   input: { borderWidth: 1, borderColor: SAKURA.line, borderRadius: 8, padding: 10, fontSize: 16 },
   row: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   color: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: '#fff' },

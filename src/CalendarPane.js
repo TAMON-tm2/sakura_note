@@ -4,10 +4,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polygon } from 'react-native-svg';
 import Stamp from './Stamp';
 import MonthList from './MonthList';
+import PurchaseList from './PurchaseList';
 import { ScaleContext } from './scale';
 import { SAKURA } from './theme';
 import {
   WEEKDAYS,
+  addDays,
   dayKey,
   diffDays,
   getMonthDays,
@@ -31,8 +33,12 @@ export default function CalendarPane({
   selectedId,
   onAdd,
   onOpen,
+  onMove,
+  purchases = [],
+  onAddPurchase,
+  onOpenPurchase,
 }) {
-  const isMonth = view === 'month';
+  const isMonth = view !== 'week'; // 月・購入は月単位で表示
   // ピンチの倍率に合わせて、日付の文字・行の高さ・日付欄の幅も大きくする（はみ出す分は縦スクロール）
   const sc = useContext(ScaleContext);
   const days = getWeekDays(weekOffset);
@@ -43,6 +49,29 @@ export default function CalendarPane({
   const labelW = Math.max(34, LABEL_W * sc);
   const rowH = (body.height / 7) * Math.max(sc, 1); // 小さくするときは画面いっぱいのまま
   const contentH = rowH * 7;
+  // 長押しで動かした記録の新しい位置（日付の行をまたいだら日付も変える）
+  const moveStamp = (st, dx, dy) => {
+    const areaW = body.width - labelW;
+    if (!rowH || !areaW) return;
+    const row = diffDays(weekStart, iconDay(st));
+    const y = (row + st.fy) * rowH + dy;
+    const nr = Math.min(6, Math.max(0, Math.floor(y / rowH)));
+    const fy = Math.min(0.85, Math.max(0.1, (y - nr * rowH) / rowH));
+    const patch = { fy };
+    if (!st.time) patch.fx = Math.min(0.97, Math.max(0.03, st.fx + dx / areaW));
+    const d = nr - row;
+    if (d) {
+      if (st.shape === 'deadline' && st.endDay) {
+        // ⏰締切はアイコンが終了日にあるので終了日を動かす（開始日より前なら開始日も合わせる）
+        patch.endDay = addDays(st.endDay, d);
+        if (patch.endDay < st.day) patch.day = patch.endDay;
+      } else {
+        patch.day = addDays(st.day, d);
+        if (st.endDay) patch.endDay = addDays(st.endDay, d); // 矢印の行き先も同じ日数ずらす
+      }
+    }
+    onMove({ ...st, ...patch });
+  };
   const first = days[0];
   const last = days[6];
 
@@ -75,15 +104,25 @@ export default function CalendarPane({
           {[
             ['week', '週'],
             ['month', '月'],
-          ].map(([v, label]) => (
+            ['buy', '購'],
+          ].map(([v, label], i) => [
+            // ボタンの間の点線（片側だけの dashed は Android で出ないことがあるので点を並べる）
+            i > 0 ? (
+              <View key={`sep-${v}`} style={styles.sep}>
+                {[0, 1, 2, 3, 4].map((k) => (
+                  <View key={k} style={styles.dot} />
+                ))}
+              </View>
+            ) : null,
             <Pressable
               key={v}
               hitSlop={4}
               onPress={() => {
                 if (v === view) return;
                 // 月にするときは今週なら今月・ほかの週はその週の木曜の月を、週にするときは表示中の月の1日の週を開く
-                if (v === 'month') setMonthOffset(weekOffset === 0 ? 0 : monthOffsetFor(dayKey(days[3])));
-                else if (monthOffset !== monthOffsetFor(dayKey(new Date()))) {
+                if (v !== 'week') {
+                  if (view === 'week') setMonthOffset(weekOffset === 0 ? 0 : monthOffsetFor(dayKey(days[3])));
+                } else if (monthOffset !== monthOffsetFor(dayKey(new Date()))) {
                   setWeekOffset(weekOffsetFor(dayKey(getMonthDays(monthOffset)[0])));
                 } else setWeekOffset(0);
                 setView(v);
@@ -91,12 +130,14 @@ export default function CalendarPane({
               style={[styles.segBtn, view === v && styles.segOn]}
             >
               <Text style={[styles.segText, view === v && { color: '#fff' }]}>{label}</Text>
-            </Pressable>
-          ))}
+            </Pressable>,
+          ])}
         </View>
       </View>
 
-      {isMonth ? (
+      {view === 'buy' ? (
+        <PurchaseList monthOffset={monthOffset} purchases={purchases} onAdd={onAddPurchase} onOpen={onOpenPurchase} />
+      ) : isMonth ? (
         <MonthList
           monthOffset={monthOffset}
           stamps={stamps}
@@ -146,7 +187,7 @@ export default function CalendarPane({
               {stamps
                 .filter((st) => st.area === 'cal' && iconDay(st) === key)
                 .map((st) => (
-                  <Stamp key={st.id} stamp={st} selected={st.id === selectedId} onPress={onOpen} areaWidth={body.width - labelW} iconSize={13} />
+                  <Stamp key={st.id} stamp={st} selected={st.id === selectedId} onPress={onOpen} onMove={moveStamp} areaWidth={body.width - labelW} iconSize={13} />
                 ))}
             </View>
           </View>
@@ -248,6 +289,8 @@ const styles = StyleSheet.create({
   },
   segBtn: { paddingHorizontal: 7, paddingVertical: 2, backgroundColor: '#fff' },
   segOn: { backgroundColor: SAKURA.main },
+  sep: { width: 1, justifyContent: 'space-evenly', alignItems: 'center', backgroundColor: '#fff' },
+  dot: { width: 1, height: 2, backgroundColor: SAKURA.main },
   segText: { fontSize: 12, color: SAKURA.main, fontWeight: 'bold' },
   pane: { flex: 1, backgroundColor: '#fff' },
   header: {

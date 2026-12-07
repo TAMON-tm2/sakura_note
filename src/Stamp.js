@@ -1,6 +1,7 @@
 // 記録1つ分（形＋単語）の表示
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useContext } from 'react';
+import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import { useContext, useMemo, useRef, useState } from 'react';
+import { dragState } from './drag';
 import Svg, { Line, Polygon } from 'react-native-svg';
 import { ScaleContext } from './scale';
 import { EMOJI, TASK_SHAPES } from './theme';
@@ -149,7 +150,47 @@ function Arrow({ w, color }) {
   );
 }
 
-export default function Stamp({ stamp, selected, onPress, areaWidth, iconSize: baseIcon = S }) {
+export default function Stamp({ stamp, selected, onPress, onMove, areaWidth, iconSize: baseIcon = S }) {
+  // タップ＝詳細を開く／長押ししてから動かす＝位置を変える（時間指定ありのカレンダーは縦だけ）
+  const lockX = stamp.area === 'cal' && !!stamp.time;
+  const [drag, setDrag] = useState(null); // 動かしている間のずれ {dx, dy}
+  const latest = useRef({});
+  latest.current = { stamp, onPress, onMove, lockX };
+  const timer = useRef(null);
+  const dragging = useRef(false);
+  const responder = useMemo(() => {
+    const stop = () => {
+      clearTimeout(timer.current);
+      dragging.current = false;
+      dragState.active = false;
+      setDrag(null);
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        dragging.current = false;
+        timer.current = setTimeout(() => {
+          dragging.current = true;
+          dragState.active = true;
+          setDrag({ dx: 0, dy: 0 });
+        }, 300);
+      },
+      onPanResponderMove: (_, g) => {
+        if (dragging.current) setDrag({ dx: latest.current.lockX ? 0 : g.dx, dy: g.dy });
+        else if (Math.hypot(g.dx, g.dy) > 8) clearTimeout(timer.current); // 長押し前に動いたらスワイプ扱い
+      },
+      onPanResponderTerminationRequest: () => !dragging.current,
+      onPanResponderRelease: (_, g) => {
+        const { stamp: st, onPress: tap, onMove: move, lockX: lx } = latest.current;
+        const wasDrag = dragging.current;
+        stop();
+        if (wasDrag) {
+          if (move && (g.dx || g.dy)) move(st, lx ? 0 : g.dx, g.dy);
+        } else if (Math.hypot(g.dx, g.dy) <= 8) tap(st);
+      },
+      onPanResponderTerminate: stop,
+    });
+  }, []);
   const sc = useContext(ScaleContext); // ピンチで変える文字の倍率
   const done = TASK_SHAPES.includes(stamp.shape) && stamp.done;
   const textOnly = stamp.shape === 'none';
@@ -157,8 +198,8 @@ export default function Stamp({ stamp, selected, onPress, areaWidth, iconSize: b
   const iconSize = baseIcon * sc;
   const boxW = (textOnly ? 140 : 64) * sc; // 文字だけのときは幅を広くとる
   return (
-    <Pressable
-      onPress={() => onPress(stamp)}
+    <View
+      {...responder.panHandlers}
       hitSlop={6}
       style={[
         styles.wrap,
@@ -170,6 +211,7 @@ export default function Stamp({ stamp, selected, onPress, areaWidth, iconSize: b
           marginLeft: -boxW / 2,
         },
         selected && styles.selected, // いま置いた記録（下のバーで編集中）
+        drag && { transform: [{ translateX: drag.dx }, { translateY: drag.dy }, { scale: 1.2 }], zIndex: 10, opacity: 0.85 },
       ]}
     >
       {/* フリーメモでは時間の矢印は出さない */}
@@ -207,7 +249,7 @@ export default function Stamp({ stamp, selected, onPress, areaWidth, iconSize: b
               : `${formatDay(stamp.startDay)}〜`}
         </Text>
       ) : null}
-    </Pressable>
+    </View>
   );
 }
 

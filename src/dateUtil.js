@@ -104,3 +104,15 @@ export function stampFx(st) {
 export function iconDay(st) {
   return st.shape === 'deadline' && st.endDay ? st.endDay : st.day;
 }
+
+// その日を含む週の月曜日（'YYYY-MM-DD'）
+export function mondayKey(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  return dayKey(x);
+}
+
+// フリーメモがどの週のものか（置いたときの週。古い記録は作った日の週）
+export function memoWeek(st) {
+  return st.week || mondayKey(new Date(st.createdAt));
+}

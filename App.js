@@ -9,8 +9,11 @@ import CalendarPane from './src/CalendarPane';
 import MemoPane from './src/MemoPane';
 import Toolbar from './src/Toolbar';
 import EditModal from './src/EditModal';
+import PurchaseModal from './src/PurchaseModal';
 import { isCircleGesture } from './src/gesture';
 import { loadData, saveData } from './src/storage';
+import { getCurrentPlace } from './src/location';
+import { dragState } from './src/drag';
 import { MAX_SCALE, MIN_SCALE, ScaleContext } from './src/scale';
 import { COLORS, DEFAULT_WORDS, REMOVED_WORDS, SAKURA, WORDS_VERSION } from './src/theme';
 
@@ -28,13 +31,17 @@ function Main() {
   const { width: W } = useWindowDimensions();
   const [loaded, setLoaded] = useState(false);
   const [stamps, setStamps] = useState([]);
+  // 購入タブの記録 { id, createdAt, location, day, kind: 'bought'|'planned', name, memo, barcode, product }
+  const [purchases, setPurchases] = useState([]);
+  const [buyId, setBuyId] = useState(null);
+  const [newBuyId, setNewBuyId] = useState(null);
   const [words, setWords] = useState(DEFAULT_WORDS);
   const [tool, setTool] = useState({ color: COLORS[0], shape: 'circle', memoShape: 'none', word: '' });
   // タップして置いたばかりの記録（詳細で選んだ色・形を次の初期値にするため）
   const [newId, setNewId] = useState(null);
   const [weekOffset, setWeekOffset] = useState(0);
   const [monthOffset, setMonthOffset] = useState(0);
-  const [calView, setCalView] = useState('week'); // 'week' | 'month'
+  const [calView, setCalView] = useState('week'); // 'week' | 'month' | 'buy'
   const calViewRef = useRef(calView);
   calViewRef.current = calView;
   const [mode, setMode] = useState('split');
@@ -51,6 +58,7 @@ function Main() {
     loadData().then((d) => {
       if (d) {
         if (Array.isArray(d.stamps)) setStamps(d.stamps);
+        if (Array.isArray(d.purchases)) setPurchases(d.purchases);
         if (Array.isArray(d.words)) {
           // 以前の初期単語を1回だけ取り除く（前回の版で消したものは、その後足し直していても残す）
           const removed =
@@ -64,8 +72,8 @@ function Main() {
     });
   }, []);
   useEffect(() => {
-    if (loaded) saveData({ stamps, words, tool, textScale, wordsVersion: WORDS_VERSION });
-  }, [loaded, stamps, words, tool, textScale]);
+    if (loaded) saveData({ stamps, purchases, words, tool, textScale, wordsVersion: WORDS_VERSION });
+  }, [loaded, stamps, purchases, words, tool, textScale]);
 
   // ---- 記録の追加・変更・削除 ----
   // タップした場所に記録を置き、すぐに詳細画面（全部の設定項目）を開く
@@ -85,6 +93,10 @@ function Main() {
     ]);
     setNewId(id);
     setEditingId(id);
+    // 現在地を取得して、取れたらその記録に追加する
+    getCurrentPlace().then((loc) => {
+      if (loc) setStamps((prev) => prev.map((x) => (x.id === id ? { ...x, location: loc } : x)));
+    });
   };
   const updateStamp = (st) => {
     setStamps((prev) => prev.map((x) => (x.id === st.id ? st : x)));
@@ -109,11 +121,24 @@ function Main() {
   };
   const editing = stamps.find((x) => x.id === editingId) || null;
 
+  // ---- 購入の記録（作成日時・位置情報は予定の記録と同じ方法で残す） ----
+  const addPurchase = (day, kind, base = {}) => {
+    const now = new Date();
+    const id = `${now.getTime()}-${Math.random().toString(36).slice(2, 7)}`;
+    setPurchases((prev) => [...prev, { ...base, id, createdAt: now.toISOString(), day, kind, location: undefined }]);
+    setNewBuyId(id);
+    setBuyId(id);
+    getCurrentPlace().then((loc) => {
+      if (loc) setPurchases((prev) => prev.map((x) => (x.id === id ? { ...x, location: loc } : x)));
+    });
+  };
+  const buying = purchases.find((x) => x.id === buyId) || null;
+
   // ---- 画面の分割（アニメーション） ----
   const ratio = useRef(new Animated.Value(RATIO.split)).current;
   useEffect(() => {
     // 月表示のときはフリーメモを出さず、カレンダーを全幅にする（左へスワイプすればメモだけの画面）
-    const to = calView === 'month' && mode === 'split' ? 1 : RATIO[mode];
+    const to = calView !== 'week' ? 1 : RATIO[mode]; // 月・購入タブはフリーメモなし
     Animated.timing(ratio, { toValue: to, duration: 250, useNativeDriver: false }).start();
   }, [mode, calView, ratio]);
 
@@ -136,10 +161,11 @@ function Main() {
         onMoveShouldSetPanResponderCapture: (_, g) => {
           // 2本指はピンチ（文字の大きさ）として扱う
           if (g.numberActiveTouches >= 2) return true;
+          if (dragState.active) return false; // 記録を動かしている最中
           addPoint(g.moveX, g.moveY);
           if (Math.hypot(g.dx, g.dy) <= 18) return false;
           // 月表示や、拡大して縦にスクロールできる週表示では、横向きの動きだけをスワイプとして扱う
-          if (calViewRef.current === 'month' || scaleRef.current > 1) return Math.abs(g.dx) > Math.abs(g.dy);
+          if (calViewRef.current !== 'week' || scaleRef.current > 1) return Math.abs(g.dx) > Math.abs(g.dy);
           return true;
         },
         onPanResponderMove: (e, g) => {
@@ -171,7 +197,9 @@ function Main() {
             points.current = [];
             return;
           }
-          if (isCircleGesture(points.current)) {
+          if (calViewRef.current !== 'week') {
+            // 月・購入タブはフリーメモを出さないので、スワイプで画面を切り替えない
+          } else if (isCircleGesture(points.current)) {
             setMode('split');
           } else if (Math.abs(g.dx) > 50 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5) {
             setMode(g.dx > 0 ? 'calendar' : 'memo');
@@ -205,18 +233,32 @@ function Main() {
             selectedId={editingId}
             onAdd={addStamp}
             onOpen={(st) => setEditingId(st.id)}
+            onMove={(st) => setStamps((prev) => prev.map((x) => (x.id === st.id ? st : x)))}
+            purchases={purchases}
+            onAddPurchase={addPurchase}
+            onOpenPurchase={(p) => setBuyId(p.id)}
           />
         </Animated.View>
         <View style={styles.right}>
-          <MemoPane stamps={stamps} selectedId={editingId} onAdd={addStamp} onOpen={(st) => setEditingId(st.id)} />
+          <MemoPane
+            stamps={stamps}
+            selectedId={editingId}
+            weekOffset={weekOffset}
+            setWeekOffset={setWeekOffset}
+            onAdd={addStamp}
+            onOpen={(st) => setEditingId(st.id)}
+            onMove={(st) => setStamps((prev) => prev.map((x) => (x.id === st.id ? st : x)))}
+          />
         </View>
 
         {/* 真ん中の丸ボタン：タップで半々に戻す */}
+        {calView === 'week' ? (
         <Animated.View style={[styles.handleWrap, { left: handleLeft }]} pointerEvents="box-none">
           <Pressable onPress={() => setMode('split')} hitSlop={8} style={styles.handle}>
             <Text style={styles.handleText}>{mode === 'split' ? '✿' : '↔'}</Text>
           </Pressable>
         </Animated.View>
+        ) : null}
       </View>
       </ScaleContext.Provider>
 
@@ -235,6 +277,21 @@ function Main() {
         onChange={updateStamp}
         onDelete={deleteStamp}
         onClose={closeEdit}
+      />
+
+      <PurchaseModal
+        item={buying}
+        isNew={!!buying && buying.id === newBuyId}
+        onChange={(p) => setPurchases((prev) => prev.map((x) => (x.id === p.id ? p : x)))}
+        onDelete={(p) => {
+          setPurchases((prev) => prev.filter((x) => x.id !== p.id));
+          setBuyId(null);
+        }}
+        onClose={() => {
+          setBuyId(null);
+          setNewBuyId(null);
+        }}
+        onAddNext={(p, day) => addPurchase(day, 'planned', { name: p.name, barcode: p.barcode, product: p.product })}
       />
     </SafeAreaView>
   );
