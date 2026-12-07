@@ -10,6 +10,7 @@ import MemoPane from './src/MemoPane';
 import Toolbar from './src/Toolbar';
 import EditModal from './src/EditModal';
 import PurchaseModal from './src/PurchaseModal';
+import BackupModal, { mergeById } from './src/BackupModal';
 import { isCircleGesture } from './src/gesture';
 import { loadData, saveData } from './src/storage';
 import { getCurrentPlace } from './src/location';
@@ -46,6 +47,7 @@ function Main() {
   calViewRef.current = calView;
   const [mode, setMode] = useState('split');
   const [editingId, setEditingId] = useState(null);
+  const [backupOpen, setBackupOpen] = useState(false);
   // 文字の大きさ（ピンチイン／アウトで変える）
   const [textScale, setTextScale] = useState(1);
   const scaleRef = useRef(1);
@@ -268,6 +270,29 @@ function Main() {
         setWords={setWords}
         word={tool.word || ''}
         setWord={(w) => setTool({ ...tool, word: w })}
+        onBackup={() => setBackupOpen(true)}
+      />
+
+      {/* 予定・メモ・購入の記録と単語を保存（色や文字の大きさなどの設定は保存しない）。
+          sakura_buy のバックアップからは、購入の記録だけを復元できる */}
+      <BackupModal
+        visible={backupOpen}
+        app="sakura_note"
+        accept={['sakura_note', 'sakura_buy']}
+        summary={`予定・メモ ${stamps.length} 件・購入 ${purchases.length} 件・単語 ${words.length} 個`}
+        getData={() => ({ stamps, purchases, words })}
+        onRestore={(b) => {
+          const st = mergeById(stamps, b.data.stamps);
+          const pu = mergeById(purchases, b.data.purchases);
+          const inWords = Array.isArray(b.data.words) ? b.data.words.filter((w) => typeof w === 'string' && w) : [];
+          const newWords = inWords.filter((w) => !words.includes(w));
+          setStamps(st.list);
+          setPurchases(pu.list);
+          if (newWords.length) setWords([...words, ...newWords]);
+          const from = b.app === 'sakura_buy' ? '（sakura_buy のバックアップから購入の記録を読み込みました）' : '';
+          return `予定・メモ ${st.added} 件、購入 ${pu.added} 件、単語 ${newWords.length} 個を追加しました${from}。`;
+        }}
+        onClose={() => setBackupOpen(false)}
       />
 
       <EditModal

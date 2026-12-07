@@ -5,7 +5,7 @@ import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextIn
 import { SAKURA } from './theme';
 import { VERSION_LABEL } from './version';
 
-export default function Toolbar({ words, setWords, word, setWord }) {
+export default function Toolbar({ words, setWords, word, setWord, onBackup }) {
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
 
@@ -61,6 +61,12 @@ export default function Toolbar({ words, setWords, word, setWord }) {
         ))}
         <Chip label="＋" onPress={() => setAdding(true)} />
       </ScrollView>
+      {/* バックアップ・復元 */}
+      {onBackup ? (
+        <Pressable onPress={onBackup} hitSlop={6} style={styles.backupBtn}>
+          <Text style={styles.backupText}>💾</Text>
+        </Pressable>
+      ) : null}
       {/* バージョン（どのビルドが入っているかの確認用） */}
       <Text style={styles.version} numberOfLines={1}>
         {VERSION_LABEL}
@@ -104,6 +110,16 @@ function Chip({ label, on, onPress, onLongPress }) {
 
 const styles = StyleSheet.create({
   version: { fontSize: 10, color: SAKURA.sub, marginLeft: 6 },
+  backupBtn: {
+    marginLeft: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: SAKURA.line,
+    backgroundColor: '#fff',
+  },
+  backupText: { fontSize: 15 },
   bar: {
     backgroundColor: '#fff',
     borderTopWidth: 1,
