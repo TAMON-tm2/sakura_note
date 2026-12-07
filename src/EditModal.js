@@ -133,7 +133,7 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
               value={stamp.word}
               onChangeText={(t) => set({ word: t })}
               placeholder={stamp.shape === 'none' ? '文字を入力' : '（なし）'}
-              style={[styles.input, { flex: 1 }]}
+              style={[styles.input, { flex: 1, minWidth: 0 }]}
             />
             {/* コピーした文字（バーコードの名称など）を単語に貼り付ける */}
             <Pressable onPress={pasteWord} style={styles.smallBtn} hitSlop={4}>
@@ -213,12 +213,13 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
           </View>
 
           {/* 形：分類を選んで、その候補から選ぶ（絵文字は絵文字のまま、図形は選んだ色で表示） */}
-          {/* 分類はスクロールせず、折り返してすべて表示 */}
+          {/* 分類は1行に同じ幅で並べる（スクロールしない） */}
           <View style={styles.tabs}>
             {SHAPE_GROUPS.map((g, i) => (
               <Pressable key={g.label} onPress={() => setGroup(i)} style={[styles.tab, group === i && styles.chipOn]}>
-                <Text style={[styles.tabText, group === i && { color: '#fff' }]} numberOfLines={1}>
-                  {g.icon} {g.label}
+                <Text style={styles.tabIcon}>{g.icon}</Text>
+                <Text style={[styles.tabText, group === i && { color: '#fff', fontWeight: 'bold' }]} numberOfLines={1}>
+                  {g.label}
                 </Text>
               </Pressable>
             ))}
@@ -457,9 +458,10 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   smallBtn: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 12, borderWidth: 1, borderColor: SAKURA.line, backgroundColor: '#fff' },
   smallBtnText: { fontSize: 11, color: SAKURA.main },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  tab: { paddingHorizontal: 7, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: SAKURA.line },
-  tabText: { fontSize: 11, color: SAKURA.text },
+  tabs: { flexDirection: 'row', gap: 4 },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 3, borderRadius: 10, borderWidth: 1, borderColor: SAKURA.line },
+  tabIcon: { fontSize: 16, lineHeight: 20, includeFontPadding: false },
+  tabText: { fontSize: 10, color: SAKURA.text },
   icons: { flexDirection: 'row', gap: 6, paddingRight: 4 },
   emoji: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   emojiText: { fontSize: 22, lineHeight: 28, textAlign: 'center', includeFontPadding: false },
