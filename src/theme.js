@@ -1,6 +1,5 @@
 // 色・形・初期単語などの設定
 export const COLORS = ['#FB8C00', '#FDD835', '#43A047', '#1E88E5', '#8E24AA', '#424242', '#E53935'];
-export const SHAPES = ['deadline', 'todo', 'none', 'circle', 'square', 'triangle', 'diamond', 'star'];
 // 完了チェック（☐→☑）ができる形
 export const TASK_SHAPES = ['deadline', 'todo'];
 export const EMOJI = { deadline: '⏰', todo: '📌' };
@@ -14,14 +13,16 @@ export const SHAPE_NAMES = {
   deadline: '締切',
   todo: 'TODO',
 };
-// 絵文字の形（詳細画面の候補から選ぶ）。保存するときは 'emoji:🛒' のように記録する
-export const EMOJI_GROUPS = [
-  { label: '生活', list: ['🛒', '🍙', '☕', '🍺', '🎂', '💊', '🏥', '🏠', '🧺', '🗑️', '💰', '✂️'] },
-  { label: '仕事・学校', list: ['💼', '📞', '✉️', '💻', '📚', '✏️', '📝', '🏫'] },
-  { label: 'おでかけ・趣味', list: ['🚃', '🚗', '✈️', '🏃', '⚽', '🎵', '🎮', '📷'] },
-  { label: '印・気持ち', list: ['❤️', '✨', '💡', '🎉', '⚠️', '❗', '❓', '🌸', '☀️', '☔', '🐶', '🐱'] },
-];
+// 形の候補（詳細画面で分類ごとに選ぶ）。絵文字の形は 'emoji:🛒' のように保存する
 export const emojiShape = (e) => `emoji:${e}`;
+const em = (list) => list.map(emojiShape);
+export const SHAPE_GROUPS = [
+  { label: '生活', list: ['deadline', 'todo', ...em(['🛒', '🍙', '☕', '🍺', '🎂', '💊', '🏥', '🏠', '🧺', '🗑️', '💰', '✂️'])] },
+  { label: '仕事・学校', list: em(['💼', '📞', '✉️', '💻', '📚', '✏️', '📝', '🏫']) },
+  { label: 'おでかけ・趣味', list: em(['🚃', '🚗', '✈️', '🏃', '⚽', '🎵', '🎮', '📷']) },
+  { label: '印・気持ち', list: em(['❤️', '✨', '💡', '🎉', '⚠️', '❗', '❓', '🌸', '☀️', '☔', '🐶', '🐱']) },
+  { label: '図形', list: ['none', 'circle', 'square', 'triangle', 'diamond', 'star'] },
+];
 // 形から表示する絵文字（締切・TODO・絵文字の形。ほかは null）
 export const emojiOf = (shape) =>
   EMOJI[shape] || (typeof shape === 'string' && shape.startsWith('emoji:') ? shape.slice(6) : null);
