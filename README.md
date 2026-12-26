@@ -3,6 +3,8 @@
 左に「1週間カレンダー」、右に「フリーメモ」を並べたスマホ用の手帳アプリです。
 画面をタップした場所に、**作成日時・色・形・単語** をスタンプのように記録できます。
 
+**Web版**：https://tamon-tm2.github.io/sakura_note/ （ブラウザで開けます。データはそのブラウザの中にだけ保存されます。カメラの代わりに写真からバーコードを読みます）
+
 ## 使い方
 
 | 操作 | 動き |
@@ -46,7 +48,7 @@
 1. PowerShell を開いて、このフォルダに移動します。
 
    ```powershell
-   cd C:\Users\AOO\AI_dev\sakura_note
+   cd sakura_note
    ```
 
 2. 必要な部品をインストールします（最初の1回と、package.json を変えたときだけ。数分かかります）。
@@ -97,3 +99,11 @@ src/scale.js        ピンチで変える文字の倍率
 src/version.js      バージョン表示（コードを変えたら BUILD の日時を更新）
 src/theme.js        色・形・最初の単語の設定（ここを変えると候補が変わります）
 ```
+
+## Web版の公開
+
+main に push すると、GitHub Actions（.github/workflows/pages.yml）が Web 版を書き出して GitHub Pages に公開します。
+
+## ライセンス
+
+MIT License（LICENSE を見てください）。写真からバーコードを読む部品 zxing-wasm（public/zxing/）も MIT License です。
