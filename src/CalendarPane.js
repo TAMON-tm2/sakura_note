@@ -89,7 +89,12 @@ export default function CalendarPane({
           style={{ flexShrink: 1, flexGrow: 1, alignItems: 'center' }}
         >
           <Text style={styles.title} numberOfLines={1}>
-            {isMonth ? monthTitle(monthOffset) : `${first.getMonth() + 1}/${first.getDate()}〜${last.getMonth() + 1}/${last.getDate()}`}
+            {/* 週表示も年が分かるように、最初の日に年を付ける（年をまたぐ週は最後の日にも付ける） */}
+            {isMonth
+              ? monthTitle(monthOffset)
+              : `${first.getFullYear()}/${first.getMonth() + 1}/${first.getDate()}〜${
+                  last.getFullYear() !== first.getFullYear() ? `${last.getFullYear()}/` : ''
+                }${last.getMonth() + 1}/${last.getDate()}`}
             {(isMonth ? monthOffset : weekOffset) !== 0 ? ' ⟲' : ''}
           </Text>
         </Pressable>

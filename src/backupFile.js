@@ -20,8 +20,24 @@ export async function saveBackupFile(name, text) {
 }
 
 // 選ばなかったときは null
+// ・選んだファイルはコピーせず、そのまま読む
+//   （Expo Go では、コピーしたファイルがこのアプリの読めない場所に置かれ、
+//    「Missing 'READ' permission」で断られることがあるため）
+// ・それでも読めないときは fetch で読んでみる
 export async function pickBackupFile() {
-  const r = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+  const r = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: false });
   if (r.canceled || !r.assets || !r.assets.length) return null;
-  return new File(r.assets[0].uri).text();
+  const uri = r.assets[0].uri;
+  try {
+    return await new File(uri).text();
+  } catch (e) {
+    try {
+      const res = await fetch(uri);
+      return await res.text();
+    } catch (e2) {
+      throw new Error(
+        `ファイルを読み込めませんでした（${e.message}）。「文字でコピー・貼り付け」で読み込んでください。`
+      );
+    }
+  }
 }

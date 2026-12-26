@@ -13,10 +13,11 @@ import Toolbar from './src/Toolbar';
 import EditModal from './src/EditModal';
 import PurchaseModal from './src/PurchaseModal';
 import SettingsMenu, { mergeById } from './src/SettingsMenu';
+import FilterModal, { EMPTY_FILTER, FilterListModal, filterLabel, isFilterOn, matchFilter } from './src/FilterModal';
 import { isCircleGesture } from './src/gesture';
 import { loadData, saveData } from './src/storage';
 import { getCurrentPlace } from './src/location';
-import { monthOffsetFor, weekOffsetFor } from './src/dateUtil';
+import { iconDay, memoWeek, monthOffsetFor, weekOffsetFor } from './src/dateUtil';
 import { dragState } from './src/drag';
 import { MAX_SCALE, MIN_SCALE, ScaleContext } from './src/scale';
 import { COLORS, DEFAULT_WORDS, MENU_COLORS, REMOVED_WORDS, SAKURA, WORDS_VERSION } from './src/theme';
@@ -53,6 +54,12 @@ function Main() {
   modeRef.current = mode;
   const [editingId, setEditingId] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false); // 右下の ⋮（設定）メニュー
+  // 表示する記録の絞り込み（⋮ →「フィルタ」。保存しないので、アプリを閉じると解除）
+  const [filter, setFilter] = useState(EMPTY_FILTER);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(false); // フィルタに当てはまる予定の一覧
+  const [jumpId, setJumpId] = useState(null); // 一覧から移動した予定（少しの間、点線の枠で目立たせる）
+  const jumpTimer = useRef(null);
   // 文字の大きさ（ピンチイン／アウトで変える）
   const [textScale, setTextScale] = useState(1);
   const scaleRef = useRef(1);
@@ -150,6 +157,28 @@ function Main() {
     setNewId(null);
   };
   const editing = stamps.find((x) => x.id === editingId) || null;
+  // フィルタに当てはまる記録だけを表示する（詳細を開いている記録は、条件から外れても閉じるまで表示）
+  const filterOn = isFilterOn(filter);
+  const shown = useMemo(
+    () => (filterOn ? stamps.filter((x) => x.id === editingId || matchFilter(x, filter)) : stamps),
+    [stamps, filter, filterOn, editingId]
+  );
+
+  // 一覧で選んだ予定へ移動：その週を週表示で開き、予定のある側（カレンダー／フリーメモ）が見えるようにする
+  const jumpTo = (st) => {
+    setListOpen(false);
+    const isCal = st.area === 'cal';
+    const day = isCal ? iconDay(st) : memoWeek(st);
+    setWeekOffset(weekOffsetFor(day));
+    setMonthOffset(monthOffsetFor(day));
+    setCalView('week');
+    if (isCal && mode === 'memo') setMode('split');
+    if (!isCal && mode === 'calendar') setMode('split');
+    setJumpId(st.id);
+    clearTimeout(jumpTimer.current);
+    jumpTimer.current = setTimeout(() => setJumpId(null), 4000);
+  };
+  useEffect(() => () => clearTimeout(jumpTimer.current), []);
 
   // ---- 購入の記録（作成日時・位置情報は予定の記録と同じ方法で残す） ----
   const addPurchase = (day, kind, base = {}) => {
@@ -287,8 +316,8 @@ function Main() {
             setMonthOffset={setMonthOffset}
             weekOffset={weekOffset}
             setWeekOffset={setWeekOffset}
-            stamps={stamps}
-            selectedId={editingId}
+            stamps={shown}
+            selectedId={editingId || jumpId}
             onAdd={addStamp}
             onOpen={(st) => setEditingId(st.id)}
             onMove={(st) => setStamps((prev) => prev.map((x) => (x.id === st.id ? st : x)))}
@@ -299,8 +328,8 @@ function Main() {
         </Animated.View>
         <View style={styles.right}>
           <MemoPane
-            stamps={stamps}
-            selectedId={editingId}
+            stamps={shown}
+            selectedId={editingId || jumpId}
             weekOffset={weekOffset}
             setWeekOffset={setWeekOffset}
             onAdd={addStamp}
@@ -320,6 +349,27 @@ function Main() {
       </View>
       </ScaleContext.Provider>
 
+      {/* フィルタ中は、単語の行の上に条件と件数を出す（タップで変更、✕で解除） */}
+      {filterOn ? (
+        <View style={styles.filterBar}>
+          <Pressable onPress={() => setFilterOpen(true)} style={styles.filterInfo} hitSlop={4}>
+            <Text style={styles.filterText} numberOfLines={1}>
+              🔍 フィルタ中：
+            </Text>
+            {filter.color ? <View style={[styles.filterDot, { backgroundColor: filter.color }]} /> : null}
+            <Text style={[styles.filterText, { flexShrink: 1 }]} numberOfLines={1}>
+              {filterLabel(filter)}（{shown.filter((x) => matchFilter(x, filter)).length} / {stamps.length} 件）
+            </Text>
+          </Pressable>
+          <Pressable onPress={() => setListOpen(true)} hitSlop={8} style={styles.filterClear}>
+            <Text style={styles.filterListText}>☰ 一覧</Text>
+          </Pressable>
+          <Pressable onPress={() => setFilter(EMPTY_FILTER)} hitSlop={8} style={styles.filterClear}>
+            <Text style={styles.filterClearText}>✕ 解除</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       {/* 下の単語の行（「＋」と追加した単語）はいつも表示 */}
       <Toolbar
         words={words}
@@ -337,6 +387,18 @@ function Main() {
         accept={['sakura_note', 'sakura_buy']}
         colors={MENU_COLORS}
         summary={`予定・メモ ${stamps.length} 件・購入 ${purchases.length} 件・単語 ${words.length} 個`}
+        items={[
+          {
+            icon: '🔍',
+            label: filterOn ? 'フィルタ（絞り込み中）' : 'フィルタ',
+            sub: 'アイコン・色・単語で、表示する記録を絞り込む',
+            onPress: () => {
+              setMenuOpen(false);
+              // iPhone では、閉じている途中の画面があると次の画面が開かないので、少し待ってから開く
+              setTimeout(() => setFilterOpen(true), 350);
+            },
+          },
+        ]}
         getData={() => ({ stamps, purchases, words })}
         onRestore={(b) => {
           const st = mergeById(stamps, b.data.stamps);
@@ -350,6 +412,23 @@ function Main() {
           return `予定・メモ ${st.added} 件、購入 ${pu.added} 件、単語 ${newWords.length} 個を追加しました${from}。`;
         }}
         onClose={() => setMenuOpen(false)}
+      />
+
+      <FilterModal
+        visible={filterOpen}
+        filter={filter}
+        setFilter={setFilter}
+        words={words}
+        count={stamps.filter((x) => matchFilter(x, filter)).length}
+        total={stamps.length}
+        onClose={() => setFilterOpen(false)}
+      />
+
+      <FilterListModal
+        visible={listOpen}
+        items={stamps.filter((x) => matchFilter(x, filter))}
+        onPick={jumpTo}
+        onClose={() => setListOpen(false)}
       />
 
       <EditModal
@@ -403,4 +482,20 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
   },
   handleText: { fontSize: 18, color: SAKURA.main },
+  filterBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: SAKURA.light,
+    borderTopWidth: 1,
+    borderTopColor: SAKURA.line,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    gap: 8,
+  },
+  filterInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
+  filterText: { fontSize: 12, color: SAKURA.text, fontWeight: 'bold' },
+  filterDot: { width: 12, height: 12, borderRadius: 6 },
+  filterClear: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, backgroundColor: '#fff' },
+  filterClearText: { fontSize: 12, color: SAKURA.sun, fontWeight: 'bold' },
+  filterListText: { fontSize: 12, color: SAKURA.main, fontWeight: 'bold' },
 });

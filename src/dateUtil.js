@@ -47,6 +47,11 @@ export function formatDay(key) {
   return `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`;
 }
 
+// '2026-12-08' → '2026/12/8(火)'（年も分かるように）
+export function formatDayY(key) {
+  return `${keyToDate(key).getFullYear()}/${formatDay(key)}`;
+}
+
 // 分 → '9:30'
 export function formatMin(m) {
   return `${Math.floor(m / 60)}:${pad(m % 60)}`;

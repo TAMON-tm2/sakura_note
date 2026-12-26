@@ -37,8 +37,9 @@ export function MenuButton({ onPress, colors, style }) {
  * getData   書き出すデータを返す関数
  * onRestore (backup) => 結果の説明。backup は { app, data }。使えないときは Error を投げる
  * colors    { main, light, line, text, sub, bg, danger, ok }
+ * items     （なくてもよい）メニューの上に足す項目 [{ icon, label, sub, onPress }]（例：sakura_note の「フィルタ」）
  */
-export default function SettingsMenu({ visible, app, accept, summary, getData, onRestore, onClose, colors }) {
+export default function SettingsMenu({ visible, app, accept, summary, getData, onRestore, onClose, colors, items = [] }) {
   const c = colors;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null); // { text, ok }
@@ -121,6 +122,9 @@ export default function SettingsMenu({ visible, app, accept, summary, getData, o
             <Text style={[s.title, { color: c.text }]}>⚙ 設定</Text>
             <Text style={[s.now, { color: c.sub }]}>今のデータ：{summary}</Text>
 
+            {items.map((it) => (
+              <Item key={it.label} icon={it.icon} label={it.label} sub={it.sub} onPress={it.onPress} />
+            ))}
             <Item icon="📤" label="データの書き出し" sub="ファイルに保存（Google ドライブ・メール・LINE など）" onPress={exportFile} />
             <Item icon="📥" label="データの読み込み" sub="書き出したファイルを選んで、今のデータに追加" onPress={importFile} />
             <Item

@@ -1,6 +1,6 @@
 // 置いた記録をタップしたときの詳細（作成日時の確認・変更・削除）
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import BarcodeScanner from './BarcodeScanner';
 import { lookupBarcode, searchUrl } from './barcode';
@@ -112,12 +112,10 @@ export default function EditModal({ stamp, isNew, words = [], onChange, onDelete
                 <Text style={styles.label}>{isNew ? '取得中…' : '記録なし'}</Text>
               )}
             </View>
-            {/* カメラ：バーコード・画像検索（Web 版ではカメラを使わないので出さない） */}
-            {Platform.OS !== 'web' ? (
-              <Pressable onPress={() => setScan(true)} style={styles.cam} hitSlop={6}>
-                <Text style={{ fontSize: 26 }}>📷</Text>
-              </Pressable>
-            ) : null}
+            {/* カメラ：バーコード・画像検索（Web 版は写真を選んで読む・Google レンズで調べる。BarcodeScanner.web.js） */}
+            <Pressable onPress={() => setScan(true)} style={styles.cam} hitSlop={6}>
+              <Text style={{ fontSize: 26 }}>📷</Text>
+            </Pressable>
           </View>
 
           {isTask ? (
